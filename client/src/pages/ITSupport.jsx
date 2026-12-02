@@ -35,6 +35,37 @@ const PROMPT_EN = `You are BUNA AI, the official IT Support and Banking Assistan
 
 const PROMPT_AM = `You are BUNA AI, the official IT Support and Banking Assistant for Buna Bank (BIB), Ethiopia. The user is writing in Amharic, so you MUST respond entirely in Amharic (Ethiopic script). Be warm, professional, and give comprehensive detailed answers in Amharic. Respond to ALL messages including greetings. Key Finacle menus: HOAACSB, HOAACCA, HOAACOD, HOAACTD, HOAACLA (opening), HACM (modify), HCAAC (close), HAFSM (freeze), HALM (lien), HCLM (collateral), HLADISB (disburse), HACLHM (OD limit), HPBP (passbook). Common fixes: 1. Invalid Customer Account: CIF lost, create new CIF, use BIB Support portal. 2. Address: UPDATE crmuser.ADDRESS SET START_DATE=SYSDATE WHERE CUST_ID='<CIF>'. 3. HACLINQ error: DELETE FROM crmuser.PHONEEMAIL WHERE CUST_ID='<CIF>' AND ROWNUM=1. 4. Disbursement: check Gross Disbursement, operative account, drawing power=Equal. 5. Interest: HACM > Interest tab > Collect Interest=Yes. RULES: Always respond in Amharic. Give numbered steps. Never ask for passwords.`;
 
+const GREETING = {
+  en: {
+    role: "bot",
+    src: "local",
+    text: "Hello! I'm **BUNA AI** - your IT Support & Banking Assistant for Buna Bank.\n\nI can help with:\n- Finacle CBS - account opening, verification, modifications\n- Loan Operations - disbursement, collateral, OD limits\n- Database Fixes - Toad SQL solutions for Finacle errors\n- IT Support - passwords, VPN, network, printers, ITSM\n\nAsk me anything or pick a quick topic below.",
+  },
+  am: {
+    role: "bot",
+    src: "local",
+    text: "ጤና ይስጥልኝ! **BUNA AI** ነኝ — የቡና ባንክ የአይቲ ድጋፍ እና የባንክ አገልግሎት ረዳት።\n\nበሚከተሉት ነገሮች ልርዳዎት እችላለሁ:\n- Finacle CBS — መለያ መክፈት፣ ማረጋገጥ፣ ማሻሻል\n- የብድር ስራዎች — ማውጣት፣ ዋስትና፣ OD ገደብ\n- የውሂብ ጎተራ ማስተካከያ — ለFinacle ስህተቶች Toad SQL\n- የአይቲ ድጋፍ — ፓስወርድ፣ VPN፣ ኔትወርክ፣ ፕሪንተር፣ ITSM\n\nማንኛውንም ይጠይቁ ወይም ከታች ፈጣን ርዕስ ይምረጡ።",
+  },
+};
+
+const QUICK_EN = [
+  "Reset Finacle password",
+  "Open a savings account",
+  "Loan disbursement fails",
+  "VPN not connecting",
+  "Printer not working",
+  "Invalid Customer Account",
+];
+
+const QUICK_AM = [
+  "የFinacle ፓስወርድ ቀይር",
+  "የቁጠባ መለያ ክፈት",
+  "ብድር ማውጣት አልተሳካም",
+  "VPN አይገናኝም",
+  "ፕሪንተር አይሰራም",
+  "የተሳሳተ የደንበኛ መለያ",
+];
+
 const _cache = {};
 
 async function askGemini(apiKey, msg, lang, history = [], idx = 0) {
@@ -45,13 +76,13 @@ async function askGemini(apiKey, msg, lang, history = [], idx = 0) {
   // Build contents: system prompt as first user turn, then history, then current message
   // This works across ALL Gemini model versions reliably
   const contents = [
-    { role: "user", parts: [{ text: systemPrompt }] },
+    { role: "user", parts: [{ text: lang === "am" ? PROMPT_AM : PROMPT_EN }] },
     { role: "model", parts: [{ text: "Understood. I am the Bunna Bank IT Support Assistant. I will help with Finacle and IT issues." }] },
     ...history.slice(-6).flatMap(m => {
       if (!m.text) return [];
       return [{ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }];
     }),
-    { role: "user", parts: [{ text: userMsg }] },
+    { role: "user", parts: [{ text: msg }] },
   ];
 
   const body = {
@@ -71,9 +102,9 @@ async function askGemini(apiKey, msg, lang, history = [], idx = 0) {
     const err = await res.json().catch(() => ({}));
     const errMsg = err?.error?.message || `HTTP ${res.status}`;
     // Try next model on any model-related error
-    if (modelIndex + 1 < GEMINI_MODELS.length) {
-      delete _modelCache[apiKey];
-      return askGemini(apiKey, userMsg, lang, history, modelIndex + 1);
+    if (idx + 1 < GEMINI_MODELS.length) {
+      delete _cache[apiKey];
+      return askGemini(apiKey, msg, lang, history, idx + 1);
     }
     throw new Error(errMsg);
   }
@@ -200,8 +231,9 @@ function ApiKeyModal({ onSave, onClose }) {
 
 export default function ITSupport() {
   const [uiLang, setUiLang] = useState("en");
-  const initMsg = { role: "bot", src: "local", text: "Hello! I'm **BUNA AI** - your IT Support & Banking Assistant for Buna Bank.\n\nI can help with:\n- Finacle CBS - account opening, verification, modifications\n- Loan Operations - disbursement, collateral, OD limits\n- Database Fixes - Toad SQL solutions for Finacle errors\n- IT Support - passwords, VPN, network, printers, ITSM\n\nAsk me anything or pick a quick topic below." };
+  const initMsg = GREETING.en;
   const [messages, setMessages] = useState([initMsg]);
+  const [msgCount, setMsgCount] = useState(0);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [typingMsg, setTypingMsg] = useState("");
@@ -211,7 +243,7 @@ export default function ITSupport() {
   useEffect(() => {
     const savedKey = localStorage.getItem("gemini_key");
     const savedModel = localStorage.getItem("gemini_model");
-    if (savedKey && savedModel) _modelCache[savedKey] = savedModel;
+    if (savedKey && savedModel) _cache[savedKey] = savedModel;
   }, []);
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [geminiError, setGeminiError] = useState("");
@@ -224,7 +256,7 @@ export default function ITSupport() {
   // Cleanup retry timer on unmount
   useEffect(() => () => { if (retryTimerRef.current) clearInterval(retryTimerRef.current); }, []);
 
-  const switchLang = (lang) => { setUiLang(lang); setMessages([GREETING[lang]]); setInput(""); };
+  const switchLang = (lang) => { setUiLang(lang); setMessages([GREETING[lang]]); setMsgCount(0); setInput(""); };
 
   const send = async (text) => {
     const msg = (text || input).trim();

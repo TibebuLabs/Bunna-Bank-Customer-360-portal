@@ -1,33 +1,84 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLang } from "../i18n/LanguageContext";
-import { HiMagnifyingGlass, HiMapPin, HiPhone, HiUser, HiBuildingOffice2, HiXMark, HiPlus } from "react-icons/hi2";
-import { BUNNA_BRANCHES } from "../data/branchData";
+import { HiMagnifyingGlass, HiMapPin, HiPhone, HiUser, HiBuildingOffice2, HiXMark, HiPlus, HiArrowPath } from "react-icons/hi2";
 import RegisterBranch from "./RegisterBranch";
-
-const REGIONS = ["All", ...Array.from(new Set(BUNNA_BRANCHES.map(b => b.region))).sort()];
-const DISTRICTS = ["All", ...Array.from(new Set(BUNNA_BRANCHES.map(b => b.district))).sort()];
+import api from "../api/axios";
 
 export default function Branches() {
   const { t, lang } = useLang();
   const isAm = lang === "am";
+  const canManageBranches = (() => {
+    try {
+      const u = JSON.parse(localStorage.getItem("user") || "null");
+      const perms = Array.isArray(u?.permissions) ? u.permissions : null;
+      return perms ? perms.includes("branch:manage") : false;
+    } catch {
+      return false;
+    }
+  })();
+  const [branches, setBranches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [regionFilter, setRegionFilter] = useState("All");
   const [districtFilter, setDistrictFilter] = useState("All");
   const [selected, setSelected] = useState(null);
   const [registering, setRegistering] = useState(false);
 
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/branches");
+      const rows = (data.branches || []).map(b => ({
+        ...b,
+        amharic: b.amharicName || "",
+        manager: b.manager || "—",
+        district: b.district || "—",
+        region: b.region || "—",
+        location: b.location || "",
+        phone: b.phone || "",
+      }));
+      setBranches(rows);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load branches.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const regions = useMemo(
+    () => ["All", ...Array.from(new Set(branches.map(b => b.region))).sort()],
+    [branches]
+  );
+  const districts = useMemo(
+    () => ["All", ...Array.from(new Set(branches.map(b => b.district))).sort()],
+    [branches]
+  );
+
   if (registering) {
-    return <RegisterBranch onBack={() => setRegistering(false)} />;
+    return (
+      <RegisterBranch
+        onBack={() => {
+          setRegistering(false);
+          load();
+        }}
+      />
+    );
   }
 
-  const filtered = BUNNA_BRANCHES.filter(b => {
+  const filtered = branches.filter(b => {
     const q = search.toLowerCase();
     const matchSearch = !q ||
-      b.code.toLowerCase().includes(q) ||
+      (b.code || "").toLowerCase().includes(q) ||
       b.amharic.includes(q) ||
       b.manager.toLowerCase().includes(q) ||
       b.district.toLowerCase().includes(q) ||
-      b.location.includes(q) ||
+      b.location.toLowerCase().includes(q) ||
       b.phone.includes(q) ||
       String(b.solId).includes(q);
     const matchRegion = regionFilter === "All" || b.region === regionFilter;
@@ -45,15 +96,30 @@ export default function Branches() {
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">{t.branchesTitle}</h1>
-          <p className="text-gray-500 text-sm mt-1">{BUNNA_BRANCHES.length} {t.branchesSubtitle} {filtered.length}</p>
+          <p className="text-gray-500 text-sm mt-1">{branches.length} {t.branchesSubtitle} {filtered.length}</p>
         </div>
-        <button
-          onClick={() => setRegistering(true)}
-          className="flex items-center gap-2 bg-[#3d1209] hover:bg-[#5a1b0e] text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors shadow-lg shadow-[#3d1209]/20">
-          <HiPlus className="w-4 h-4" />
-          {isAm ? "አዲስ ቅርንጫፍ" : "New Branch"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={load}
+            disabled={loading}
+            className="flex items-center gap-2 bg-white border border-gray-200 hover:border-amber-300 text-gray-600 hover:text-[#3d1209] text-sm font-medium px-3.5 py-2.5 rounded-xl transition-colors disabled:opacity-60">
+            <HiArrowPath className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            {t.refresh || "Refresh"}
+          </button>
+          {canManageBranches && (
+            <button
+              onClick={() => setRegistering(true)}
+              className="flex items-center gap-2 bg-[#3d1209] hover:bg-[#5a1b0e] text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors shadow-lg shadow-[#3d1209]/20">
+              <HiPlus className="w-4 h-4" />
+              {isAm ? "አዲስ ቅርንጫፍ" : "New Branch"}
+            </button>
+          )}
+        </div>
       </div>
+
+      {error && (
+        <div className="mb-5 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">{error}</div>
+      )}
 
       {/* Search + Filters */}
       <div className="flex flex-col xl:flex-row gap-3 mb-6">
@@ -74,16 +140,24 @@ export default function Branches() {
         </div>
         <select value={regionFilter} onChange={e => setRegionFilter(e.target.value)}
           className="bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#3d1209] min-w-[160px]">
-          {REGIONS.map(r => <option key={r}>{r}</option>)}
+          {regions.map(r => <option key={r}>{r}</option>)}
         </select>
         <select value={districtFilter} onChange={e => setDistrictFilter(e.target.value)}
           className="bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#3d1209] min-w-[200px]">
-          {DISTRICTS.map(d => <option key={d}>{d}</option>)}
+          {districts.map(d => <option key={d}>{d}</option>)}
         </select>
       </div>
 
+      {/* Loading */}
+      {loading && (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex items-center justify-center gap-3 py-20 text-gray-400 text-sm">
+          <span className="w-4 h-4 border-2 border-gray-200 border-t-[#3d1209] rounded-full animate-spin" />
+          Loading branches...
+        </div>
+      )}
+
       {/* No results */}
-      {filtered.length === 0 && (
+      {!loading && filtered.length === 0 && (
         <div className="text-center py-20 text-gray-400">
           <HiBuildingOffice2 className="w-14 h-14 mx-auto mb-4 text-gray-300" />
           <p className="text-base">{t.noBranchFoundFor} "<span className="text-gray-600 font-medium">{search}</span>"</p>
@@ -91,7 +165,7 @@ export default function Branches() {
       )}
 
       {/* Branch Table */}
-      {filtered.length > 0 && (
+      {!loading && filtered.length > 0 && (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

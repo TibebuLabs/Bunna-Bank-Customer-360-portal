@@ -14,8 +14,8 @@ export default function Profile({ user }) {
     { icon: <HiUserCircle className="w-4 h-4" />, label: t.fullName, value: user?.fullName || "Demo Staff" },
     { icon: <HiEnvelope className="w-4 h-4" />, label: t.email, value: user?.email || "staff@bunnabank.et" },
     { icon: <HiPhone className="w-4 h-4" />, label: t.phoneLabel, value: user?.phone || "+251 91 234 5678" },
-    { icon: <HiBuildingOffice2 className="w-4 h-4" />, label: t.branch, value: user?.branch || t.headOffice },
-    { icon: <HiShieldCheck className="w-4 h-4" />, label: t.role, value: user?.role || t.officer },
+    { icon: <HiBuildingOffice2 className="w-4 h-4" />, label: t.branch, value: user?.branchCode || t.headOffice },
+    { icon: <HiShieldCheck className="w-4 h-4" />, label: t.role, value: user?.roleLabel || user?.role || t.officer },
     { icon: <HiCalendarDays className="w-4 h-4" />, label: t.memberSince, value: user?.since || "January 2024" },
   ];
 
@@ -33,7 +33,7 @@ export default function Profile({ user }) {
           </div>
           <div>
             <h2 className="text-white text-2xl font-bold">{user?.fullName || "Demo Staff"}</h2>
-            <p className="text-amber-300/80 text-sm capitalize mt-0.5">{user?.role || "Officer"} · Bunna Bank</p>
+            <p className="text-amber-300/80 text-sm capitalize mt-0.5">{user?.roleLabel || user?.role || "Officer"} · Bunna Bank</p>
             <div className="flex items-center gap-2 mt-3">
               <span className="flex items-center gap-1.5 bg-green-500/20 text-green-300 text-xs px-3 py-1 rounded-full border border-green-500/30">
                 <span className="w-1.5 h-1.5 bg-green-400 rounded-full" /> {t.activeStatus}

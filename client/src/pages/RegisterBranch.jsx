@@ -5,6 +5,7 @@ import {
   HiSparkles, HiMapPin, HiUser, HiDevicePhoneMobile
 } from "react-icons/hi2";
 import { useLang } from "../i18n/LanguageContext";
+import api from "../api/axios";
 
 export default function RegisterBranch({ onBack }) {
   const { lang } = useLang();
@@ -18,6 +19,7 @@ export default function RegisterBranch({ onBack }) {
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const required = ["solId", "branchName", "amharic", "manager", "managerPhone", "phone", "district", "region", "location", "lan", "wan", "serviceCount"];
 
@@ -35,12 +37,34 @@ export default function RegisterBranch({ onBack }) {
     if (errors[k]) setErrors(e => { const n = { ...e }; delete n[k]; return n; });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate();
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setLoading(true);
-    setTimeout(() => { setLoading(false); setSubmitted(true); }, 1000);
+    setSubmitError("");
+    try {
+      await api.post("/branches", {
+        solId: Number(form.solId),
+        code: form.branchName.trim().toUpperCase(),
+        name: form.branchName.trim(),
+        amharicName: form.amharic.trim() || null,
+        phone: form.phone.trim() || null,
+        manager: form.manager.trim() || null,
+        managerPhone: form.managerPhone.trim() || null,
+        altPhone: form.altPhone.trim() || null,
+        csm: form.csm.trim() || null,
+        csmPhone: form.csmPhone.trim() || null,
+        district: form.district.trim() || null,
+        region: form.region.trim() || null,
+        location: form.location.trim() || null,
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(err.response?.data?.message || "Could not register the branch. You may not have permission.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (submitted) {
@@ -107,6 +131,12 @@ export default function RegisterBranch({ onBack }) {
           <p className="text-gray-500 text-sm mt-1">{isAm ? "ሁሉንም አስፈላጊ መረጃዎች ይሙሉ" : "Fill in all required branch details"}</p>
         </div>
       </div>
+
+      {submitError && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {submitError}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">

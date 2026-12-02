@@ -21,19 +21,18 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-// Demo mode: always allow access — no backend required
 const PrivateRoute = ({ children }) => {
   const token = localStorage.getItem("token");
-  // If no token, set a demo token so visitors can access the dashboard
-  if (!token) {
-    localStorage.setItem("token", "demo-token");
-    localStorage.setItem("user", JSON.stringify({
-      id: 1,
-      fullName: "Demo User",
-      username: "demo",
-      role: "officer",
-    }));
+  const user = localStorage.getItem("user");
+
+  // Clear tokens left behind by the old client-only demo mode.
+  if (token && token.startsWith("demo-token")) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    return <Navigate to="/login" replace />;
   }
+
+  if (!token || !user) return <Navigate to="/login" replace />;
   return children;
 };
 
