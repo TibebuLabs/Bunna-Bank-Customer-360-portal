@@ -1,7 +1,7 @@
 import axios from "axios";
 
-// In production (Vercel), API is at same domain /api
-// In development, Vite proxies /api → localhost:5000
+// In development Vite proxies /api to the Spring Boot backend on :8080.
+// In production the client and API are served from the same origin.
 const api = axios.create({
   baseURL: "/api",
 });
@@ -15,10 +15,14 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 || err.response?.status === 403) {
+    // Only an expired/invalid session should send the user back to login.
+    // A 403 means "signed in but not allowed", so keep the user on the page.
+    if (err.response?.status === 401) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
-      window.location.href = "/login";
+      if (!window.location.pathname.startsWith("/login")) {
+        window.location.href = "/login";
+      }
     }
     return Promise.reject(err);
   }

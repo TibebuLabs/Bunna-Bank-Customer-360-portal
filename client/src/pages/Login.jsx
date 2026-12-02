@@ -1,16 +1,18 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  HiEnvelope, HiLockClosed, HiEye, HiEyeSlash,
-  HiArrowRight, HiBuildingLibrary
+  HiEnvelope, HiLockClosed, HiEye, HiEyeSlash, HiArrowRight, HiBuildingLibrary,
+  HiShieldCheck, HiBuildingOffice2, HiUserGroup, HiBanknotes,
+  HiClipboardDocumentCheck, HiCpuChip, HiSparkles,
 } from "react-icons/hi2";
 
-// Demo credentials
-const DEMO_USERS = [
-  { username: "admin",   password: "Admin@123",  fullName: "Admin User",    role: "supervisor" },
-  { username: "officer", password: "Officer@123", fullName: "Bank Officer",  role: "officer"    },
-  { username: "teller",  password: "Teller@123",  fullName: "Bank Teller",   role: "teller"     },
-  { username: "demo",    password: "demo",         fullName: "Demo User",     role: "officer"    },
+const DEMO_ROLES = [
+  { role: "SUPER_ADMIN",    label: "Super Admin",      desc: "Everything",        icon: HiShieldCheck,           color: "from-amber-500 to-amber-700" },
+  { role: "BRANCH_MANAGER", label: "Branch Manager",   desc: "Approvals",        icon: HiBuildingOffice2,        color: "from-orange-500 to-amber-700" },
+  { role: "OFFICER",        label: "Officer",          desc: "Customer service", icon: HiUserGroup,              color: "from-emerald-500 to-teal-700" },
+  { role: "TELLER",         label: "Teller",           desc: "Branch counter",   icon: HiBanknotes,              color: "from-sky-500 to-blue-700" },
+  { role: "COMPLIANCE",     label: "Compliance",       desc: "Audit & reports",  icon: HiClipboardDocumentCheck, color: "from-violet-500 to-purple-700" },
+  { role: "IT_ADMIN",       label: "IT Admin",         desc: "Users & systems",  icon: HiCpuChip,                color: "from-slate-500 to-slate-700" },
 ];
 
 const LoginPage = () => {
@@ -19,6 +21,7 @@ const LoginPage = () => {
   const [formData, setFormData] = useState({ username: "", password: "" });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState("");
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -28,9 +31,16 @@ const LoginPage = () => {
 
   const validate = () => {
     const errs = {};
-    if (!formData.username) errs.username = "Username is required";
+    if (!formData.username.trim()) errs.username = "Username is required";
     if (!formData.password) errs.password = "Password is required";
     return errs;
+  };
+
+  const persistSession = (data) => {
+    if (!data?.token || !data?.user) throw new Error("Unexpected response from the server");
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+    navigate("/dashboard");
   };
 
   const handleSubmit = async (e) => {
@@ -39,47 +49,45 @@ const LoginPage = () => {
     if (Object.keys(errs).length > 0) return setErrors(errs);
 
     setLoading(true);
-    // Simulate network delay
-    await new Promise(r => setTimeout(r, 600));
-
-    // Try demo credentials first
-    const demoUser = DEMO_USERS.find(
-      u => u.username === formData.username && u.password === formData.password
-    );
-
-    if (demoUser) {
-      localStorage.setItem("token", "demo-token-" + Date.now());
-      localStorage.setItem("user", JSON.stringify({
-        id: 1,
-        fullName: demoUser.fullName,
-        username: demoUser.username,
-        role: demoUser.role,
-      }));
-      setLoading(false);
-      navigate("/dashboard");
-      return;
-    }
-
-    // Try real backend (optional — gracefully falls back)
+    setErrors({});
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: formData.username, password: formData.password }),
+        body: JSON.stringify({ username: formData.username.trim(), password: formData.password }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        localStorage.setItem("token", data.token);
-        localStorage.setItem("user", JSON.stringify(data.user));
-        navigate("/dashboard");
-      } else {
-        setErrors({ general: "Invalid credentials. Try: admin / Admin@123" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrors({ general: data.message || "Invalid username or password" });
+        return;
       }
+      persistSession(data);
     } catch {
-      // Backend not available — show hint
-      setErrors({ general: "Invalid credentials. Try: admin / Admin@123" });
+      setErrors({ general: "Cannot reach the API. Start the Spring Boot backend on port 8080." });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const demoLogin = async (role) => {
+    setDemoLoading(role);
+    setErrors({});
+    try {
+      const res = await fetch("/api/auth/demo-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrors({ general: data.message || "Could not start the demo session" });
+        return;
+      }
+      persistSession(data);
+    } catch {
+      setErrors({ general: "Cannot reach the API. Start the Spring Boot backend on port 8080." });
+    } finally {
+      setDemoLoading("");
     }
   };
 
@@ -95,26 +103,33 @@ const LoginPage = () => {
             Bunna Bank
           </h1>
           <p className="text-amber-200/80 text-sm">Customer 360 — Staff Portal</p>
+
           <div className="mt-10 space-y-3 w-full max-w-xs">
-            {["Instant Customer Lookup", "Branch Management", "AI-Powered IT Support", "Reports & Analytics"].map((f) => (
+            {[
+              "Customer 360 lookup",
+              "Role-based access control",
+              "Account unlock workflow",
+              "SMS management & audit trail",
+            ].map((f) => (
               <div key={f} className="flex items-center gap-3 bg-white/10 rounded-xl px-4 py-3">
                 <div className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" />
                 <span className="text-sm text-amber-100">{f}</span>
               </div>
             ))}
           </div>
-          {/* Demo credentials hint */}
+
           <div className="mt-8 bg-white/10 rounded-xl px-4 py-3 w-full max-w-xs text-left">
-            <p className="text-amber-300 text-xs font-semibold mb-1">Demo Credentials</p>
+            <p className="text-amber-300 text-xs font-semibold mb-1">Demo credentials</p>
             <p className="text-amber-100/80 text-xs">Username: <span className="font-mono text-white">admin</span></p>
             <p className="text-amber-100/80 text-xs">Password: <span className="font-mono text-white">Admin@123</span></p>
+            <p className="text-amber-100/70 text-[11px] mt-2">Or use one-click demo access on the right — no password needed.</p>
           </div>
         </div>
       </div>
 
       {/* Right Panel */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-sm">
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-8">
+        <div className="w-full max-w-md">
           <div className="flex lg:hidden items-center gap-3 mb-8 justify-center">
             <div className="w-12 h-12 bg-gradient-to-br from-amber-400 to-amber-600 rounded-xl flex items-center justify-center">
               <HiBuildingLibrary className="text-white w-6 h-6" />
@@ -123,12 +138,7 @@ const LoginPage = () => {
           </div>
 
           <h2 className="text-2xl font-bold text-gray-800 mb-1">Sign In</h2>
-          <p className="text-gray-500 text-sm mb-6">Enter your credentials to continue</p>
-
-          {/* Mobile demo hint */}
-          <div className="lg:hidden mb-5 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
-            Demo: <span className="font-mono font-semibold">admin</span> / <span className="font-mono font-semibold">Admin@123</span>
-          </div>
+          <p className="text-gray-500 text-sm mb-6">Enter your credentials, or pick a role to explore the demo.</p>
 
           {errors.general && (
             <div className="mb-5 p-3 bg-red-50 border-l-4 border-[#3d1209] rounded-r-lg text-sm text-[#3d1209]">
@@ -170,6 +180,34 @@ const LoginPage = () => {
                 : <>Sign In <HiArrowRight className="w-4 h-4" /></>}
             </button>
           </form>
+
+          <div className="flex items-center gap-3 my-6">
+            <div className="h-px flex-1 bg-gray-200" />
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">or explore the demo</span>
+            <div className="h-px flex-1 bg-gray-200" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {DEMO_ROLES.map(({ role, label, desc, icon: Icon, color }) => (
+              <button key={role} type="button" onClick={() => demoLogin(role)} disabled={!!demoLoading}
+                className="group flex items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-left transition-all hover:border-amber-300 hover:shadow-md disabled:opacity-60">
+                <span className={`w-8 h-8 rounded-lg bg-gradient-to-br ${color} flex items-center justify-center flex-shrink-0`}>
+                  {demoLoading === role
+                    ? <div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    : <Icon className="w-4 h-4 text-white" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-gray-800 truncate">{label}</span>
+                  <span className="block text-[10px] text-gray-400 truncate">{desc}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-[11px] text-amber-800">
+            <HiSparkles className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+            <span>Demo data is seeded automatically. Every seeded customer, transaction, unlock request and SMS is safe to explore.</span>
+          </div>
 
           <p className="text-center text-sm text-gray-500 mt-6">
             Don&apos;t have an account?{" "}

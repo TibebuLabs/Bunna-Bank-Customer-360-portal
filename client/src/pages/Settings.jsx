@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLang } from "../i18n/LanguageContext";
+import api from "../api/axios";
 import {
   HiShieldCheck, HiBell, HiPaintBrush, HiGlobeAlt,
   HiLockClosed, HiCheckCircle, HiEye, HiEyeSlash, HiXMark,
@@ -65,6 +66,7 @@ function ChangePasswordModal({ onClose, t }) {
   const [show, setShow] = useState({ current: false, next: false, confirm: false });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const toggleShow = (k) => setShow((s) => ({ ...s, [k]: !s[k] }));
   const setField = (k) => (e) => setFields((f) => ({ ...f, [k]: e.target.value }));
@@ -83,14 +85,29 @@ function ChangePasswordModal({ onClose, t }) {
   const strengthColor = ["", "bg-red-400", "bg-amber-400", "bg-amber-500", "bg-green-500"];
   const s = strength(fields.next);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     if (!fields.current) return setError(t.errCurrentRequired);
     if (fields.next.length < 8) return setError(t.errTooShort);
+    if (!/[A-Z]/.test(fields.next) || !/[a-z]/.test(fields.next) || !/[0-9]/.test(fields.next)) {
+      return setError("Password must include upper case, lower case and a number.");
+    }
     if (fields.next !== fields.confirm) return setError(t.errNoMatch);
-    setSuccess(true);
-    setTimeout(onClose, 1800);
+
+    setSubmitting(true);
+    try {
+      await api.post("/auth/change-password", {
+        currentPassword: fields.current,
+        newPassword: fields.next,
+      });
+      setSuccess(true);
+      setTimeout(onClose, 1800);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not update the password.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -145,7 +162,8 @@ function ChangePasswordModal({ onClose, t }) {
               <button type="button" onClick={onClose} className="flex-1 border border-gray-200 text-gray-600 font-medium py-2.5 rounded-xl text-sm hover:bg-gray-50 transition-colors">
                 {t.cancel}
               </button>
-              <button type="submit" className="flex-1 bg-[#3d1209] hover:bg-[#5a1b0e] text-white font-semibold py-2.5 rounded-xl text-sm transition-colors">
+              <button type="submit" disabled={submitting} className="flex-1 bg-[#3d1209] hover:bg-[#5a1b0e] text-white font-semibold py-2.5 rounded-xl text-sm transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
+                {submitting && <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
                 {t.updatePassword}
               </button>
             </div>

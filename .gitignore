@@ -1,7 +1,29 @@
+# Node / frontend
 node_modules/
+**/node_modules/
 dist/
-.env
-*.log
-.DS_Store
+**/dist/
 client/.env
 server/.env
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Java / Maven
+backend/target/
+*.class
+*.jar.original
+
+# Logs
+*.log
+
+# H2 local database files
+*.mv.db
+*.trace.db
+
+# IDE / OS
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,33 @@
+package et.bunnabank.customer360.domain;
+
+/**
+ * Fine-grained permissions used by Spring Security method guards.
+ * Naming convention: resource:action.
+ */
+public enum Permission {
+    CUSTOMER_VIEW("customer:view"),
+    CUSTOMER_VIEW_SENSITIVE("customer:view_sensitive"),
+    UNLOCK_REQUEST("account:unlock:request"),
+    UNLOCK_APPROVE("account:unlock:approve"),
+    UNLOCK_VIEW("account:unlock:view"),
+    SMS_SEND("sms:send"),
+    SMS_APPROVE_BULK("sms:approve_bulk"),
+    SMS_VIEW("sms:view"),
+    REPORT_VIEW("report:view"),
+    REPORT_EXPORT("report:export"),
+    USER_MANAGE("user:manage"),
+    ROLE_ASSIGN("role:assign"),
+    AUDIT_VIEW("audit:view"),
+    BRANCH_MANAGE("branch:manage"),
+    SYSTEM_CONFIGURE("system:configure");
+
+    private final String code;
+
+    Permission(String code) {
+        this.code = code;
+    }
+
+    public String getCode() {
+        return code;
+    }
+}

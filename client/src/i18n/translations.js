@@ -8,6 +8,11 @@ const en = {
   navITSupport: "IT Support",
   navRegisterBranch: "Register Branch",
   navNetworkInfo: "Network Information",
+  navUnlock: "Account Unlock",
+  navSms: "SMS Center",
+  navUsers: "Users & Roles",
+  navAudit: "Audit Trail",
+  refresh: "Refresh",
 
   // UserMenu
   online: "Online",
@@ -206,6 +211,11 @@ const am = {
   navITSupport: "አይቲ ድጋፍ",
   navRegisterBranch: "ቅርንጫፍ ምዝገባ",
   navNetworkInfo: "የኔትወርክ መረጃ",
+  navUnlock: "የመለያ መክፈት",
+  navSms: "የSMS ማዕከል",
+  navUsers: "ተጠቃሚዎች እና ሚናዎች",
+  navAudit: "የኦዲት ዱካ",
+  refresh: "አድስ",
 
   // UserMenu
   online: "በመስመር ላይ",

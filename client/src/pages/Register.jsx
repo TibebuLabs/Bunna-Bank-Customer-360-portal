@@ -25,7 +25,10 @@ const RegisterPage = () => {
     if (!formData.fullName) errs.fullName = "Full name is required";
     if (!formData.username) errs.username = "Username is required";
     if (!formData.password) errs.password = "Password is required";
-    else if (formData.password.length < 6) errs.password = "Minimum 6 characters";
+    else if (formData.password.length < 8) errs.password = "Minimum 8 characters";
+    else if (!/[A-Z]/.test(formData.password) || !/[a-z]/.test(formData.password) || !/[0-9]/.test(formData.password)) {
+      errs.password = "Use upper case, lower case and a number";
+    }
     if (formData.password !== formData.confirm) errs.confirm = "Passwords do not match";
     return errs;
   };
@@ -110,10 +113,10 @@ const RegisterPage = () => {
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
               <select name="role" value={formData.role} onChange={handleChange}
                 className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-[#3d1209] focus:outline-none text-sm bg-white">
-                <option value="officer">Bank Officer</option>
+                <option value="officer">Customer Service Officer</option>
                 <option value="teller">Teller</option>
-                <option value="supervisor">Supervisor</option>
               </select>
+              <p className="text-[11px] text-gray-400 mt-1">Privileged roles are assigned by a Super Administrator.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -121,7 +124,7 @@ const RegisterPage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
                 <div className="relative">
                   <HiLockClosed className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-                  <input type={showPassword ? "text" : "password"} name="password" value={formData.password} onChange={handleChange} placeholder="Min 6 chars"
+                  <input type={showPassword ? "text" : "password"} name="password" value={formData.password} onChange={handleChange} placeholder="Min 8 chars"
                     className={`w-full pl-9 pr-8 py-3 rounded-xl border-2 text-sm focus:outline-none ${errors.password ? "border-red-400 bg-red-50" : "border-gray-200 focus:border-[#3d1209]"}`} />
                   <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#3d1209]">
                     {showPassword ? <HiEyeSlash className="w-3 h-3" /> : <HiEye className="w-3 h-3" />}
