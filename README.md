@@ -1,6 +1,6 @@
 # Bunna Bank Customer 360 Portal
 
-A demo-ready staff banking portal. The frontend is React + Vite (Tailwind), and the backend is a detailed **Spring Boot 3.5 / Java 21** service with role-based access control, an account-unlock workflow, SMS management, and an audit trail.
+A demo-ready staff banking portal. The frontend is React + Vite (Tailwind), and the backend is a detailed **Spring Boot 3.5 / Java 21** service with role-based access control, an account-unlock workflow, full SMS lifecycle management, channel-failure alerting, and an audit trail.
 
 The former Node/Express + Vercel serverless backend has been removed. Everything now runs against the Spring Boot API.
 
@@ -71,7 +71,7 @@ The one-click demo buttons map to dedicated seeded accounts (`demo.supervisor`, 
 
 > Demo accounts are **bank-wide** (`branchCode = null`) so every role can search all seeded customers.
 
-Demo mode seeds **13 staff accounts, 20 branches, 60 customers, 77 accounts**, 5 SMS templates, unlock requests, SMS messages, and audit events. All of it is in-memory and resets when the backend restarts.
+Demo mode seeds **13 staff accounts, 20 branches, 60 customers, 77 accounts**, 11 SMS templates, 32 SMS messages with lifecycle history, 9 alert rules, 12 channel alerts, an SMS opt-out, failed transactions across channels, unlock requests, and audit events. All of it is in-memory and resets when the backend restarts.
 
 ---
 
@@ -83,7 +83,8 @@ Demo mode seeds **13 staff accounts, 20 branches, 60 customers, 77 accounts**, 5
 | Reports | Live bank / district / branch summaries computed from the seeded portfolio, with balances and status breakdowns. |
 | Branches | Browse the 20 seeded branches. Managers can register a new branch. |
 | Account Unlock | Raise a request, confirm the demo OTP, then approve or reject it from a supervisor account. |
-| SMS Center | Review the delivery log, send an SMS, inspect templates, and create a template. |
+| SMS Center | Review the delivery log and timeline, send single or bulk messages, schedule or cancel, retry failures, explore analytics and templates, and manage opt-outs. |
+| Channel Alerts | Track failures across ATM, POS, mobile, online, USSD, card, API, SWIFT and agent channels. Acknowledge, escalate, resolve, resend notifications, tune rules, and simulate an event. |
 | Users & Roles | Create staff, change roles (Super Admin / IT Admin), enable or disable accounts. |
 | Audit Trail | Inspect security events with actor, entity, and timestamp. |
 | IT Support | Local Finacle/IT knowledge base with optional Gemini AI answers. |
@@ -96,12 +97,12 @@ Permissions are defined once in `Role.java` and enforced on the server with Spri
 
 | Role | Highlights |
 | --- | --- |
-| `SUPER_ADMIN` | Every permission, including role assignment and system configuration |
-| `BRANCH_MANAGER` | Customer view, unlock approval, SMS send, user management (Officer/Teller only), audit, branch management |
-| `OFFICER` | Customer view, unlock request, SMS send |
-| `TELLER` | Customer view, unlock request, SMS view |
-| `COMPLIANCE` | Customer view, unlock approval, SMS view, audit, report export |
-| `IT_ADMIN` | User and role management, audit, customer view, unlock view |
+| `SUPER_ADMIN` | Every permission, including role assignment, alert management and system configuration |
+| `BRANCH_MANAGER` | Customer view, unlock approval, SMS send, channel alerts (view + manage), user management (Officer/Teller only), audit, branch management |
+| `OFFICER` | Customer view, unlock request, SMS send, channel alert view |
+| `TELLER` | Customer view, unlock request, SMS view, channel alert view |
+| `COMPLIANCE` | Customer view, unlock approval, SMS view, channel alerts (view + manage), audit, report export |
+| `IT_ADMIN` | User and role management, channel alerts (view + manage), audit, customer view, unlock view |
 
 Public registration is restricted to **Officer** or **Teller**; privileged roles require `ROLE_ASSIGN`.
 
@@ -121,9 +122,45 @@ Every step is written to the audit trail.
 
 ## SMS management
 
-- Templates support English and Amharic bodies and are seeded with transaction, OTP, unlock, and branch-notice examples.
-- Sending calculates segments (160 chars each) and estimated cost, then records the message in the delivery log.
-- `POST /api/sms/inbound` is a gateway webhook authenticated with `X-Inbound-Token`. It answers `BAL`, `STOP`, and `HELP` commands.
+The SMS subsystem covers the whole message lifecycle, not just a send button.
+
+**Sending**
+- Templates support English and Amharic bodies and are seeded with transaction, OTP, unlock, branch-notice, failed-transaction and fraud examples.
+- `POST /api/sms/send` sends one message; `POST /api/sms/bulk` accepts up to 1,000 recipients, de-duplicates phones, validates them, and skips opted-out recipients.
+- Each message stores segments (160 chars each), estimated cost, priority (LOW/NORMAL/HIGH/CRITICAL), category, language, and optional related entity.
+- Supplying `scheduledAt` in the future stores the message as `SCHEDULED`; the scheduler dispatches it when due.
+
+**Delivery states**
+`QUEUED → SCHEDULED → SENT → DELIVERED`, plus `FAILED`, `RETRYING`, `CANCELLED`, and `BLOCKED`. Every transition is written as an `SmsEvent`, giving each message a full timeline (`CREATED`, `QUEUED`, `DISPATCHED`, `SENT`, `DELIVERED`, `CALLBACK_RECEIVED`, `RETRY_SCHEDULED`, `OPT_OUT`, …).
+
+**Operations**
+- The background scheduler dispatches due scheduled/retrying messages every 30 seconds.
+- Failed provider callbacks automatically move a message to `RETRYING` until `maxAttempts`; staff can also retry or cancel manually.
+- `POST /api/sms/callback` is the gateway delivery-receipt webhook (token `X-Sms-Token`). It marks messages delivered or failed.
+- `GET /api/sms/analytics` returns status/category/failure breakdowns, 7-day volume, provider performance, delivery rate, and estimated spend.
+- `POST /api/sms/inbound` is the gateway webhook for customer replies (token `X-Inbound-Token`). It handles `BAL` (masked balances), `STOP` (opt out), `START`/`UNSTOP` (opt in), and `HELP`.
+- Opted-out phones are blocked from alert, transaction and marketing SMS but still receive OTP and service replies. Staff can re-enable a number from the console.
+
+---
+
+## Channel failure alerts and notifications
+
+Every bank channel (ATM switch, POS, mobile app, internet banking, USSD, card management, API gateway, SWIFT, agent banking, core banking) can feed the same pipeline:
+
+```
+channel event → enrichment → rule matching → dedupe/cooldown → alert → customer SMS + operations SMS
+```
+
+1. **Ingest** — a channel posts to `POST /api/alerts/webhook/channel` with header `X-Channel-Token`. Staff can replay/simulate an event through `POST /api/alerts/ingest`.
+2. **Enrich** — the service resolves the account, customer, phone, branch and amount from core banking data; unknown references are still recorded.
+3. **Severity** — derived from event type, error code (fraud/timeout/down) and amount bands (ETB 5k / 25k / 100k), then raised to at least the rule's severity.
+4. **Rule matching** — active rules are evaluated in priority order. A rule can constrain channel, event type, amount range and an error-code regex. The first match wins; a catch-all fallback rule prevents silent drops.
+5. **Deduplication** — repeat events are ignored by dedupe key/txn ref, and a per-account/rule/event cooldown suppresses alert storms.
+6. **Notification** — the customer receives a templated failure/fraud SMS and operations receives a severity-tagged alert SMS. Both SMS IDs are stored on the alert for tracing.
+7. **Lifecycle** — staff acknowledge, escalate (re-notifies operations), resolve with a note, or resend notifications. Every action is audited.
+8. **Safety net** — `TransactionFailureMonitor` scans failed core-banking transactions and converts any that never called the webhook into channel events, idempotently by transaction reference.
+
+Seeded rules include fraud-critical, system-error ops-only, SWIFT high-value, high-value failure, mobile timeout, API provider error, ATM failure, card auth failure, and a default catch-all. Alerts are visible in the **Channel Alerts** console with live stats, raw event log, rule management, and event simulation.
 
 ---
 
@@ -176,15 +213,43 @@ The summary is computed from the live account data and scoped to the caller's br
 | `POST` | `/unlock/requests/{id}/reject` |
 
 ### SMS
-| Method | Path |
-| --- | --- |
-| `GET` | `/sms/templates` |
-| `POST` | `/sms/templates` |
-| `GET` | `/sms/messages` |
-| `GET` | `/sms/messages/{phone}` |
-| `POST` | `/sms/send` |
-| `GET` | `/sms/stats` |
-| `POST` | `/sms/inbound` (webhook token) |
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/sms/templates` | `sms:view` |
+| `POST` | `/sms/templates` | `sms:send` |
+| `GET` | `/sms/messages?status=&category=&q=&from=&to=&limit=` | Filtered message log |
+| `GET` | `/sms/messages/{id}` | Message + lifecycle timeline |
+| `GET` | `/sms/messages/phone/{phone}` | Recent messages for a phone |
+| `POST` | `/sms/send` | Single send/schedule |
+| `POST` | `/sms/bulk` | Bulk batch (max 1,000) |
+| `POST` | `/sms/messages/{id}/retry` | Manual retry |
+| `POST` | `/sms/messages/{id}/cancel` | Cancel scheduled/queued |
+| `GET` | `/sms/stats` | Counts, delivery rate, cost |
+| `GET` | `/sms/analytics` | Breakdowns, 7-day volume, providers |
+| `GET` | `/sms/opt-outs` | Opt-out list |
+| `POST` | `/sms/opt-outs/{phone}/restore` | Re-enable a number |
+| `POST` | `/sms/callback` | Gateway receipt (`X-Sms-Token`) |
+| `POST` | `/sms/inbound` | Inbound reply (`X-Inbound-Token`) |
+
+### Channel alerts
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/alerts?status=&severity=&channel=&eventType=&q=` | Alert list (`alert:view`) |
+| `GET` | `/alerts/stats` | Live alert statistics |
+| `GET` | `/alerts/{id}` | Alert detail |
+| `POST` | `/alerts/{id}/acknowledge` | `alert:manage` |
+| `POST` | `/alerts/{id}/escalate` | Re-notifies operations |
+| `POST` | `/alerts/{id}/resolve` | Resolution note |
+| `POST` | `/alerts/{id}/notify?customer=&operations=` | Resend notifications |
+| `GET` | `/alerts/events?...` | Raw channel event log |
+| `GET` | `/alerts/rules` | Rules in priority order |
+| `POST` | `/alerts/rules` | Create rule |
+| `PUT` | `/alerts/rules/{id}` | Update rule |
+| `PATCH` | `/alerts/rules/{id}/toggle?active=` | Enable/disable |
+| `POST` | `/alerts/ingest` | Staff simulation (`alert:manage`) |
+| `POST` | `/alerts/webhook/channel` | Channel webhook (`X-Channel-Token`) |
+
+Webhook tokens in demo mode: SMS callback `demo-callback-token`, inbound `demo-inbound-token`, channel alert `demo-channel-token`.
 
 ### Users, audit, health
 | Method | Path |
@@ -212,6 +277,16 @@ The summary is computed from the live account data and scoped to the caller's br
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Allowed browser origins |
 | `SMS_COST` | `0.35` | Cost per SMS segment |
 | `SMS_INBOUND_TOKEN` | `demo-inbound-token` | Inbound webhook token |
+| `SMS_CALLBACK_TOKEN` | `demo-callback-token` | Delivery-receipt webhook token |
+| `SMS_PROVIDER` | `DEMO` | Provider name stored on messages |
+| `SMS_MAX_ATTEMPTS` | `3` | Automatic retry limit |
+| `SMS_RETRY_DELAY_MINUTES` | `2` | Delay between retries |
+| `SMS_AUTO_DELIVER` | `true` | Demo provider confirms delivery instantly |
+| `SMS_DISPATCH_INTERVAL_MS` | `30000` | Scheduler dispatch interval |
+| `ALERT_WEBHOOK_TOKEN` | `demo-channel-token` | Channel alert webhook token |
+| `ALERT_OPERATIONS_PHONE` | `0911000001` | Default operations alert recipient |
+| `ALERT_MONITOR_ENABLED` | `true` | Convert failed transactions to alerts |
+| `ALERT_MONITOR_INTERVAL_MS` | `60000` | Failure monitor interval |
 
 ### PostgreSQL profile
 
@@ -249,10 +324,11 @@ While the demo profile runs, open **http://localhost:8080/h2-console** with JDBC
 │       ├── dto/                  ← Request/response records
 │       ├── exception/            ← API error handling
 │       ├── repository/           ← Spring Data repositories
+│       ├── scheduler/            ← SMS dispatcher, transaction failure monitor
 │       ├── security/             ← JWT service, access checks
-│       └── service/              ← Business logic
+│       └── service/              ← Business logic (SMS, alerts, unlock, reports)
 ├── client/                       ← React + Vite frontend
-│   ├── src/pages/                ← Login, Dashboard, Unlock, Sms, Users, Audit, …
+│   ├── src/pages/                ← Login, Dashboard, Unlock, Sms, ChannelAlerts, Users, Audit, …
 │   ├── src/components/           ← Shared UI
 │   └── vite.config.mjs           ← `/api` proxy → :8080
 └── README.md

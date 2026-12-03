@@ -13,6 +13,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     Optional<Customer> findByPhoneNo(String phoneNo);
 
+    Optional<Customer> findByCustomerNo(String customerNo);
+
     @Query("""
             select distinct c from Customer c
             left join c.accounts a

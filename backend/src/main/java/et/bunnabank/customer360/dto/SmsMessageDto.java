@@ -11,6 +11,7 @@ public record SmsMessageDto(
         String category,
         String status,
         String provider,
+        String providerMessageId,
         int segments,
         BigDecimal cost,
         String requestedBy,
@@ -18,6 +19,19 @@ public record SmsMessageDto(
         LocalDateTime createdAt,
         LocalDateTime sentAt,
         LocalDateTime deliveredAt,
-        String error
+        String error,
+        String failureCode,
+        int attempts,
+        int maxAttempts,
+        LocalDateTime lastAttemptAt,
+        LocalDateTime scheduledAt,
+        LocalDateTime nextAttemptAt,
+        String priority,
+        String batchId,
+        String customerNo,
+        String language,
+        String providerStatus,
+        String relatedType,
+        String relatedId
 ) {
 }
