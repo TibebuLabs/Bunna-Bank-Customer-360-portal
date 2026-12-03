@@ -35,6 +35,20 @@ app:
   sms:
     default-cost-per-segment: ${SMS_COST:0.35}
     inbound-token: ${SMS_INBOUND_TOKEN:demo-inbound-token}
+    callback-token: ${SMS_CALLBACK_TOKEN:demo-callback-token}
+    provider: ${SMS_PROVIDER:DEMO}
+    max-attempts: ${SMS_MAX_ATTEMPTS:3}
+    retry-delay-minutes: ${SMS_RETRY_DELAY_MINUTES:2}
+    auto-deliver: ${SMS_AUTO_DELIVER:true}
+    dispatch-interval-ms: ${SMS_DISPATCH_INTERVAL_MS:30000}
+    dispatch-initial-delay-ms: ${SMS_DISPATCH_INITIAL_DELAY_MS:15000}
+  alerts:
+    webhook-token: ${ALERT_WEBHOOK_TOKEN:demo-channel-token}
+    operations-phone: ${ALERT_OPERATIONS_PHONE:0911000001}
+    monitor-enabled: ${ALERT_MONITOR_ENABLED:true}
+    monitor-lookback-hours: ${ALERT_MONITOR_LOOKBACK_HOURS:720}
+    monitor-interval-ms: ${ALERT_MONITOR_INTERVAL_MS:60000}
+    monitor-initial-delay-ms: ${ALERT_MONITOR_INITIAL_DELAY_MS:25000}
 
 logging:
   level:

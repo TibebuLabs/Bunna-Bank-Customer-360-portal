@@ -39,6 +39,15 @@ public class Transaction extends BaseEntity {
     @Column(length = 20)
     private String status = "SUCCESS";
 
+    @Column(name = "error_code", length = 60)
+    private String errorCode;
+
+    @Column(name = "error_message", length = 500)
+    private String errorMessage;
+
+    @Column(name = "external_ref", length = 80)
+    private String externalRef;
+
     public Account getAccount() {
         return account;
     }
@@ -93,5 +102,29 @@ public class Transaction extends BaseEntity {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getErrorCode() {
+        return errorCode;
+    }
+
+    public void setErrorCode(String errorCode) {
+        this.errorCode = errorCode;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    public String getExternalRef() {
+        return externalRef;
+    }
+
+    public void setExternalRef(String externalRef) {
+        this.externalRef = externalRef;
     }
 }

@@ -50,6 +50,8 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/health",
                                 "/api/sms/inbound",
+                                "/api/sms/callback",
+                                "/api/alerts/webhook/**",
                                 "/h2-console/**"
                         ).permitAll()
                         .requestMatchers("/api/auth/**").authenticated()

@@ -13,6 +13,8 @@ public enum Permission {
     SMS_SEND("sms:send"),
     SMS_APPROVE_BULK("sms:approve_bulk"),
     SMS_VIEW("sms:view"),
+    ALERT_VIEW("alert:view"),
+    ALERT_MANAGE("alert:manage"),
     REPORT_VIEW("report:view"),
     REPORT_EXPORT("report:export"),
     USER_MANAGE("user:manage"),

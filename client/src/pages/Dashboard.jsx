@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   HiMagnifyingGlass, HiBuildingLibrary, HiChartBar, HiCodeBracket,
   HiUserCircle, HiCpuChip, HiWifi, HiLockOpen, HiChatBubbleLeftRight,
-  HiUsers, HiClipboardDocumentList, HiSparkles,
+  HiUsers, HiClipboardDocumentList, HiSparkles, HiBellAlert,
 } from "react-icons/hi2";
 import CustomerCard from "../components/CustomerCard";
 import TransactionTable from "../components/TransactionTable";
@@ -17,6 +17,7 @@ import RegisterBranch from "./RegisterBranch";
 import NetworkInfo from "./NetworkInfo";
 import Unlock from "./Unlock";
 import Sms from "./Sms";
+import ChannelAlerts from "./ChannelAlerts";
 import Users from "./Users";
 import Audit from "./Audit";
 import { useLang } from "../i18n/LanguageContext";
@@ -172,6 +173,7 @@ export default function Dashboard() {
     { key: "reports", label: t.navReports, icon: HiChartBar, perm: "report:view" },
     { key: "unlock", label: t.navUnlock || "Account Unlock", icon: HiLockOpen, perm: "account:unlock:view" },
     { key: "sms", label: t.navSms || "SMS Center", icon: HiChatBubbleLeftRight, perm: "sms:view" },
+    { key: "alerts", label: t.navAlerts || "Channel Alerts", icon: HiBellAlert, perm: "alert:view" },
     { key: "branches", label: t.navBranches, icon: HiCodeBracket, perm: "customer:view" },
     { key: "users", label: t.navUsers || "Users & Roles", icon: HiUsers, perm: "user:manage" },
     { key: "audit", label: t.navAudit || "Audit Trail", icon: HiClipboardDocumentList, perm: "audit:view" },
@@ -381,6 +383,7 @@ export default function Dashboard() {
         {!userMenuPage && activePage === "reports" && <Reports />}
         {!userMenuPage && activePage === "unlock" && <Unlock />}
         {!userMenuPage && activePage === "sms" && <Sms />}
+        {!userMenuPage && activePage === "alerts" && <ChannelAlerts />}
         {!userMenuPage && activePage === "branches" && <Branches />}
         {!userMenuPage && activePage === "users" && <Users />}
         {!userMenuPage && activePage === "audit" && <Audit />}

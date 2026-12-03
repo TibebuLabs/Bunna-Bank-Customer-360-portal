@@ -2,13 +2,23 @@ package et.bunnabank.customer360.config;
 
 import et.bunnabank.customer360.domain.Account;
 import et.bunnabank.customer360.domain.AccountStatus;
+import et.bunnabank.customer360.domain.AlertRecord;
+import et.bunnabank.customer360.domain.AlertRule;
+import et.bunnabank.customer360.domain.AlertSeverity;
+import et.bunnabank.customer360.domain.AlertStatus;
 import et.bunnabank.customer360.domain.AppUser;
 import et.bunnabank.customer360.domain.AuditLog;
 import et.bunnabank.customer360.domain.Branch;
+import et.bunnabank.customer360.domain.ChannelEventType;
+import et.bunnabank.customer360.domain.ChannelType;
 import et.bunnabank.customer360.domain.Customer;
 import et.bunnabank.customer360.domain.Role;
 import et.bunnabank.customer360.domain.SmsCategory;
+import et.bunnabank.customer360.domain.SmsEvent;
+import et.bunnabank.customer360.domain.SmsEventType;
 import et.bunnabank.customer360.domain.SmsMessage;
+import et.bunnabank.customer360.domain.SmsOptOut;
+import et.bunnabank.customer360.domain.SmsPriority;
 import et.bunnabank.customer360.domain.SmsStatus;
 import et.bunnabank.customer360.domain.SmsTemplate;
 import et.bunnabank.customer360.domain.Transaction;
@@ -16,15 +26,22 @@ import et.bunnabank.customer360.domain.TxnType;
 import et.bunnabank.customer360.domain.UnlockRequest;
 import et.bunnabank.customer360.domain.UnlockRequestType;
 import et.bunnabank.customer360.domain.UnlockStatus;
+import et.bunnabank.customer360.dto.ChannelIngestRequest;
+import et.bunnabank.customer360.dto.ChannelIngestResponse;
 import et.bunnabank.customer360.repository.AccountRepository;
+import et.bunnabank.customer360.repository.AlertRecordRepository;
+import et.bunnabank.customer360.repository.AlertRuleRepository;
 import et.bunnabank.customer360.repository.AppUserRepository;
 import et.bunnabank.customer360.repository.AuditLogRepository;
 import et.bunnabank.customer360.repository.BranchRepository;
 import et.bunnabank.customer360.repository.CustomerRepository;
+import et.bunnabank.customer360.repository.SmsEventRepository;
 import et.bunnabank.customer360.repository.SmsMessageRepository;
+import et.bunnabank.customer360.repository.SmsOptOutRepository;
 import et.bunnabank.customer360.repository.SmsTemplateRepository;
 import et.bunnabank.customer360.repository.TransactionRepository;
 import et.bunnabank.customer360.repository.UnlockRequestRepository;
+import et.bunnabank.customer360.service.ChannelAlertService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -52,6 +69,11 @@ public class DataSeeder implements CommandLineRunner {
     private final UnlockRequestRepository unlockRequestRepository;
     private final SmsTemplateRepository smsTemplateRepository;
     private final SmsMessageRepository smsMessageRepository;
+    private final SmsEventRepository smsEventRepository;
+    private final SmsOptOutRepository smsOptOutRepository;
+    private final AlertRuleRepository alertRuleRepository;
+    private final AlertRecordRepository alertRecordRepository;
+    private final ChannelAlertService channelAlertService;
     private final AuditLogRepository auditLogRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -64,6 +86,11 @@ public class DataSeeder implements CommandLineRunner {
             UnlockRequestRepository unlockRequestRepository,
             SmsTemplateRepository smsTemplateRepository,
             SmsMessageRepository smsMessageRepository,
+            SmsEventRepository smsEventRepository,
+            SmsOptOutRepository smsOptOutRepository,
+            AlertRuleRepository alertRuleRepository,
+            AlertRecordRepository alertRecordRepository,
+            ChannelAlertService channelAlertService,
             AuditLogRepository auditLogRepository,
             PasswordEncoder passwordEncoder
     ) {
@@ -75,6 +102,11 @@ public class DataSeeder implements CommandLineRunner {
         this.unlockRequestRepository = unlockRequestRepository;
         this.smsTemplateRepository = smsTemplateRepository;
         this.smsMessageRepository = smsMessageRepository;
+        this.smsEventRepository = smsEventRepository;
+        this.smsOptOutRepository = smsOptOutRepository;
+        this.alertRuleRepository = alertRuleRepository;
+        this.alertRecordRepository = alertRecordRepository;
+        this.channelAlertService = channelAlertService;
         this.auditLogRepository = auditLogRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -89,9 +121,14 @@ public class DataSeeder implements CommandLineRunner {
         seedSmsTemplates();
         seedUnlockRequests();
         seedSmsMessages();
+        seedSmsOptOuts();
+        seedAlertRules();
+        seedChannelEvents();
         seedAuditLogs();
         log.info("Demo data ready: {} users, {} branches, {} customers, {} accounts",
                 userRepository.count(), branchRepository.count(), customerRepository.count(), accountRepository.count());
+        log.info("SMS seed: {} messages, {} alert rules, {} channel alerts",
+                smsMessageRepository.count(), alertRuleRepository.count(), alertRecordRepository.count());
         log.info("Demo login available for SUPER_ADMIN, BRANCH_MANAGER, OFFICER, TELLER, COMPLIANCE and IT_ADMIN");
     }
 
@@ -417,10 +454,30 @@ public class DataSeeder implements CommandLineRunner {
 
         txn(meron, 30, TxnType.CREDIT, 500000, "Fixed Deposit Opening", "BRANCH", "SUCCESS");
         txn(meron, 120, TxnType.CREDIT, 15000, "Interest Credit", "SYSTEM", "SUCCESS");
+
+        // Failed transactions that the TransactionFailureMonitor converts into
+        // channel alerts shortly after startup (same path as a real switch feed).
+        txn(tibebu, 0, TxnType.DEBIT, 2500, "ATM cash withdrawal", "ATM", "FAILED",
+                "ATM_CASH_JAM", "Cash dispenser jammed before notes were dispensed", "TXN-SEED-ATM-101");
+        txn(tigist, 1, TxnType.DEBIT, 12000, "Mobile transfer", "MOBILE", "FAILED",
+                "MOBILE_TIMEOUT", "Mobile banking request timed out", "TXN-SEED-MOB-102");
+        txn(dawit, 2, TxnType.DEBIT, 35000, "Internet banking transfer", "ONLINE", "FAILED",
+                "INSUFFICIENT_FUNDS", "Account balance below requested amount", "TXN-SEED-ONL-103");
+        txn(meron, 0, TxnType.DEBIT, 800, "POS purchase", "POS", "FAILED",
+                "POS_LIMIT", "Daily POS limit exceeded", "TXN-SEED-POS-101");
+        txn(tibebu, 3, TxnType.DEBIT, 500, "USSD balance transfer", "USSD", "FAILED",
+                "USSD_SESSION_DROPPED", "USSD session dropped before confirmation", "TXN-SEED-USSD-101");
+        txn(tigist, 4, TxnType.DEBIT, 1500, "Card e-commerce payment", "CARD", "FAILED",
+                "CARD_3DS_FAILED", "3-D Secure authentication failed", "TXN-SEED-CARD-102");
     }
 
     private void txn(Account account, int daysAgo, TxnType type, double amount, String description,
                      String channel, String status) {
+        txn(account, daysAgo, type, amount, description, channel, status, null, null, null);
+    }
+
+    private void txn(Account account, int daysAgo, TxnType type, double amount, String description,
+                     String channel, String status, String errorCode, String errorMessage, String externalRef) {
         Transaction transaction = new Transaction();
         transaction.setAccount(account);
         transaction.setTxnDate(LocalDateTime.now().minusDays(daysAgo));
@@ -429,6 +486,9 @@ public class DataSeeder implements CommandLineRunner {
         transaction.setDescription(description);
         transaction.setChannel(channel);
         transaction.setStatus(status);
+        transaction.setErrorCode(errorCode);
+        transaction.setErrorMessage(errorMessage);
+        transaction.setExternalRef(externalRef);
         transactionRepository.save(transaction);
     }
 
@@ -455,6 +515,30 @@ public class DataSeeder implements CommandLineRunner {
                 "Bunna Bank: {message}",
                 "ቡና ባንክ: {message}",
                 SmsCategory.MARKETING);
+        smsTemplate("TXN_FAILED_CUSTOMER", "Failed transaction customer notice",
+                "Dear {name}, your {event} on {channel} for account {account} could not be completed. "
+                        + "Amount ETB {amount}. Ref {reference}. {error} Call 8390 for help.",
+                null,
+                SmsCategory.TRANSACTION);
+        smsTemplate("TXN_FAILED_OPS", "Failed transaction operations alert",
+                "Bunna Bank ALERT {severity}: {event} on {channel}. {name} ({account}) ETB {amount}. "
+                        + "Error {errorCode}. Ref {reference}. Branch {branch}.",
+                null,
+                SmsCategory.ALERT);
+        smsTemplate("FRAUD_ALERT_CUSTOMER", "Suspicious transaction customer notice",
+                "Dear {name}, a suspicious {event} on {channel} was blocked for account {account}. "
+                        + "Ref {reference}. Call 8390 immediately if this was not you.",
+                null,
+                SmsCategory.ALERT);
+        smsTemplate("TXN_REVERSAL", "Transaction reversal notice",
+                "Dear {name}, ETB {amount} was reversed on account {account}. Ref {reference}.",
+                null,
+                SmsCategory.TRANSACTION);
+        smsTemplate("CHANNEL_OUTAGE_OPS", "Channel outage operations notice",
+                "Bunna Bank OPS: {channel} channel issue detected at {time}. {event}. "
+                        + "Error {errorCode}. Please check the switch.",
+                null,
+                SmsCategory.ALERT);
     }
 
     private void smsTemplate(String code, String name, String bodyEn, String bodyAm, SmsCategory category) {
@@ -519,6 +603,7 @@ public class DataSeeder implements CommandLineRunner {
     private void seedSmsMessages() {
         if (smsMessageRepository.count() > 0) return;
 
+        LocalDateTime now = LocalDateTime.now();
         sms("TXN_DEBIT", "0911234567", "Dear TTF, ETB 2,500.00 was debited from account ****0289. Available balance ETB 1,368.25.",
                 SmsCategory.TRANSACTION, SmsStatus.DELIVERED, "demo.officer", 2);
         sms("TXN_CREDIT", "0922345678", "Dear TBW, ETB 50,000.00 was credited to account ****5678. Available balance ETB 340,200.00.",
@@ -528,11 +613,35 @@ public class DataSeeder implements CommandLineRunner {
         sms("BRANCH_NOTICE", "0944567890", "Bunna Bank: Meron branch will open at 8:30 AM tomorrow for month-end services.",
                 SmsCategory.MARKETING, SmsStatus.SENT, "demo.manager", 2);
         sms(null, "0955678901", "Bunna Bank: your statement for November is ready on the mobile app.",
-                SmsCategory.ALERT, SmsStatus.FAILED, "demo.officer", 1);
+                SmsCategory.ALERT, SmsStatus.FAILED, "demo.officer", 1,
+                "Handset unreachable", "HANDSET_UNREACHABLE", 3, null, null, SmsPriority.NORMAL);
+        sms("BRANCH_NOTICE", "0911234567", "Bunna Bank: your monthly account statement will be sent tomorrow morning.",
+                SmsCategory.MARKETING, SmsStatus.SCHEDULED, "demo.manager", 1,
+                null, null, 0, now.plusHours(6), now.plusHours(6), SmsPriority.LOW);
+        sms("TXN_DEBIT", "0922345678", "Dear TBW, ETB 12,000.00 debit alert is being retried for account ****5678.",
+                SmsCategory.TRANSACTION, SmsStatus.RETRYING, "demo.officer", 2,
+                "Provider timeout, retry pending", "PROVIDER_TIMEOUT", 1, null, now.plusMinutes(2), SmsPriority.HIGH);
+        sms("BRANCH_NOTICE", "0955678901", "Bunna Bank: pre-approved loan offer for your account.",
+                SmsCategory.MARKETING, SmsStatus.BLOCKED, "demo.manager", 1,
+                "Recipient has opted out of alert SMS", "OPTED_OUT", 0, null, null, SmsPriority.LOW);
+        sms(null, "0966778899", "Bunna Bank: your statement is ready on the mobile app.",
+                SmsCategory.ALERT, SmsStatus.FAILED, "demo.officer", 1,
+                "Handset unreachable after 3 attempts", "HANDSET_UNREACHABLE", 3, null, null, SmsPriority.NORMAL);
     }
 
     private void sms(String templateCode, String phone, String body, SmsCategory category,
                      SmsStatus status, String requestedBy, int segments) {
+        sms(templateCode, phone, body, category, status, requestedBy, segments,
+                status == SmsStatus.FAILED ? "Handset unreachable" : null,
+                status == SmsStatus.FAILED ? "HANDSET_UNREACHABLE" : null,
+                status == SmsStatus.QUEUED || status == SmsStatus.SCHEDULED ? 0 : 1,
+                null, null, SmsPriority.NORMAL);
+    }
+
+    private void sms(String templateCode, String phone, String body, SmsCategory category,
+                     SmsStatus status, String requestedBy, int segments, String error, String failureCode,
+                     int attempts, LocalDateTime scheduledAt, LocalDateTime nextAttemptAt, SmsPriority priority) {
+        LocalDateTime now = LocalDateTime.now();
         SmsMessage message = new SmsMessage();
         message.setTemplateCode(templateCode);
         message.setToPhone(phone);
@@ -542,12 +651,219 @@ public class DataSeeder implements CommandLineRunner {
         message.setProvider("DEMO");
         message.setProviderMessageId("DEMO-SEED-" + System.nanoTime());
         message.setSegments(segments);
-        message.setCost(BigDecimal.valueOf(0.35 * segments));
+        message.setCost(status == SmsStatus.BLOCKED ? BigDecimal.ZERO : BigDecimal.valueOf(0.35 * segments));
         message.setRequestedBy(requestedBy);
-        message.setSentAt(LocalDateTime.now().minusHours(3));
-        if (status == SmsStatus.DELIVERED) message.setDeliveredAt(LocalDateTime.now().minusHours(2));
-        if (status == SmsStatus.FAILED) message.setError("Handset unreachable");
+        message.setPriority(priority == null ? SmsPriority.NORMAL : priority);
+        message.setAttempts(status == SmsStatus.SCHEDULED || status == SmsStatus.QUEUED || status == SmsStatus.BLOCKED
+                ? 0 : Math.max(1, attempts));
+        message.setMaxAttempts(3);
+        message.setFailureCode(failureCode);
+        message.setError(error);
+        message.setCreatedAt(now.minusHours(4));
+        message.setScheduledAt(scheduledAt);
+        message.setNextAttemptAt(nextAttemptAt);
+        if (status != SmsStatus.SCHEDULED && status != SmsStatus.QUEUED && status != SmsStatus.BLOCKED) {
+            message.setSentAt(now.minusHours(3));
+            message.setLastAttemptAt(now.minusHours(3));
+        }
+        if (status == SmsStatus.DELIVERED) message.setDeliveredAt(now.minusHours(2));
         smsMessageRepository.save(message);
+
+        smsEvent(message, SmsEventType.CREATED, "Seeded demo message", requestedBy, now.minusHours(4));
+        if (status == SmsStatus.SCHEDULED) {
+            smsEvent(message, SmsEventType.SCHEDULED, "Scheduled for " + scheduledAt, requestedBy, now.minusHours(4));
+        } else {
+            smsEvent(message, SmsEventType.QUEUED, "Queued for dispatch", requestedBy, now.minusHours(4));
+        }
+        if (status == SmsStatus.BLOCKED) {
+            smsEvent(message, SmsEventType.BLOCKED, "Blocked because recipient opted out", requestedBy, now.minusHours(3));
+        }
+        if (status == SmsStatus.SENT || status == SmsStatus.DELIVERED || status == SmsStatus.FAILED
+                || status == SmsStatus.RETRYING) {
+            smsEvent(message, SmsEventType.DISPATCHED, "Handed to DEMO provider", "system", now.minusHours(3));
+            smsEvent(message, SmsEventType.SENT, "Provider accepted the message", "system", now.minusHours(3));
+        }
+        if (status == SmsStatus.DELIVERED) {
+            smsEvent(message, SmsEventType.DELIVERED, "Delivery receipt received", "system", now.minusHours(2));
+        }
+        if (status == SmsStatus.FAILED) {
+            smsEvent(message, SmsEventType.FAILED, error == null ? "Provider failure" : error, "system", now.minusHours(2));
+            smsEvent(message, SmsEventType.RETRY_EXHAUSTED, "Retry limit reached", "system", now.minusHours(2));
+        }
+        if (status == SmsStatus.RETRYING) {
+            smsEvent(message, SmsEventType.RETRY_SCHEDULED,
+                    "Retry scheduled for " + nextAttemptAt, "system", now.minusMinutes(10));
+        }
+    }
+
+    private void smsEvent(SmsMessage message, SmsEventType type, String detail, String actor, LocalDateTime at) {
+        SmsEvent event = new SmsEvent();
+        event.setMessageId(message.getId());
+        event.setEventType(type);
+        event.setDetail(detail);
+        event.setActor(actor);
+        event.setProviderMessageId(message.getProviderMessageId());
+        event.setOccurredAt(at);
+        smsEventRepository.save(event);
+    }
+
+    private void seedSmsOptOuts() {
+        if (smsOptOutRepository.count() > 0) return;
+
+        SmsOptOut optOut = new SmsOptOut();
+        optOut.setPhone("0955678901");
+        optOut.setActive(true);
+        optOut.setReason("Customer replied STOP");
+        optOut.setSource("INBOUND_SMS");
+        smsOptOutRepository.save(optOut);
+    }
+
+    private void seedAlertRules() {
+        if (alertRuleRepository.count() > 0) return;
+
+        alertRule("FRAUD_CRITICAL", "Suspected fraud / risk block",
+                null, ChannelEventType.FRAUD_SUSPECTED, null, null, AlertSeverity.CRITICAL,
+                true, true, null, "FRAUD_ALERT_CUSTOMER", "TXN_FAILED_OPS", 10, 30,
+                "Immediate customer and operations notification for suspected fraud.");
+        alertRule("SYSTEM_ERROR_OPS", "Channel system error",
+                null, ChannelEventType.SYSTEM_ERROR, null, null, AlertSeverity.CRITICAL,
+                false, true, null, null, "CHANNEL_OUTAGE_OPS", 15, 5,
+                "Infrastructure failures notify operations only; customers are spared noise.");
+        alertRule("SWIFT_HIGH_VALUE", "High value SWIFT failure",
+                ChannelType.SWIFT, null, bd(100000), null, AlertSeverity.CRITICAL,
+                true, true, null, "TXN_FAILED_CUSTOMER", "TXN_FAILED_OPS", 20, 30,
+                "SWIFT failures above ETB 100,000 escalate to critical.");
+        alertRule("HIGH_VALUE_FAILURE", "High value transaction failure",
+                null, null, bd(25000), null, AlertSeverity.HIGH,
+                true, true, null, "TXN_FAILED_CUSTOMER", "TXN_FAILED_OPS", 30, 15,
+                "Any channel failure at or above ETB 25,000.");
+        alertRule("MOBILE_TIMEOUT", "Mobile banking timeout",
+                ChannelType.MOBILE, ChannelEventType.TXN_TIMEOUT, null, null, AlertSeverity.HIGH,
+                true, true, null, "TXN_FAILED_CUSTOMER", "TXN_FAILED_OPS", 40, 10,
+                "Mobile app timeouts are high severity and notify both sides.");
+        alertRule("API_PROVIDER_ERROR", "API / partner provider error",
+                ChannelType.API, ChannelEventType.PROVIDER_ERROR, null, null, AlertSeverity.HIGH,
+                true, true, null, "TXN_FAILED_CUSTOMER", "TXN_FAILED_OPS", 45, 10,
+                "Upstream API or partner failures affecting customer requests.");
+        alertRule("ATM_FAILURE", "ATM transaction failure",
+                ChannelType.ATM, null, null, null, AlertSeverity.MEDIUM,
+                true, true, null, "TXN_FAILED_CUSTOMER", "TXN_FAILED_OPS", 50, 10,
+                "ATM cash, host and dispenser failures.");
+        alertRule("CARD_AUTH", "Card authentication failure",
+                ChannelType.CARD, ChannelEventType.AUTH_FAILURE, null, null, AlertSeverity.MEDIUM,
+                true, true, null, "TXN_FAILED_CUSTOMER", "TXN_FAILED_OPS", 60, 10,
+                "3-D Secure and card authentication failures.");
+        alertRule("DEFAULT_FAILURE", "Default failure handling",
+                null, null, null, null, AlertSeverity.LOW,
+                true, true, null, "TXN_FAILED_CUSTOMER", "TXN_FAILED_OPS", 900, 15,
+                "Catch-all rule so no channel failure is silently dropped.");
+    }
+
+    private void alertRule(String code, String name, ChannelType channel, ChannelEventType eventType,
+                           BigDecimal minAmount, BigDecimal maxAmount, AlertSeverity severity,
+                           boolean notifyCustomer, boolean notifyOperations, String operationsPhone,
+                           String customerTemplate, String operationsTemplate, int priority, int cooldownMinutes,
+                           String description) {
+        AlertRule rule = new AlertRule();
+        rule.setCode(code);
+        rule.setName(name);
+        rule.setChannel(channel);
+        rule.setEventType(eventType);
+        rule.setMinAmount(minAmount);
+        rule.setMaxAmount(maxAmount);
+        rule.setSeverity(severity);
+        rule.setNotifyCustomer(notifyCustomer);
+        rule.setNotifyOperations(notifyOperations);
+        rule.setOperationsPhone(operationsPhone);
+        rule.setCustomerTemplateCode(customerTemplate);
+        rule.setOperationsTemplateCode(operationsTemplate);
+        rule.setPriority(priority);
+        rule.setCooldownMinutes(cooldownMinutes);
+        rule.setActive(true);
+        rule.setDescription(description);
+        alertRuleRepository.save(rule);
+    }
+
+    private void seedChannelEvents() {
+        if (alertRecordRepository.count() > 0) return;
+
+        LocalDateTime now = LocalDateTime.now();
+        ChannelIngestResponse atm = ingest("ATM", "TXN_FAILED", "1019501030289", bd(2500),
+                "ATM_CASH_JAM", "Cash dispenser jammed before notes were dispensed",
+                "ATM_SWITCH", now.minusMinutes(45), "SEED-ATM-101");
+        ingest("MOBILE", "TXN_TIMEOUT", "1000345678", bd(12000),
+                "MOBILE_TIMEOUT", "Mobile banking request timed out",
+                "MOBILE_GATEWAY", now.minusHours(2), "SEED-MOB-102");
+        ingest("ONLINE", "TXN_FAILED", "1000456789", bd(35000),
+                "INSUFFICIENT_FUNDS", "Account balance below requested amount",
+                "INTERNET_BANKING", now.minusHours(3), "SEED-ONL-103");
+        ChannelIngestResponse pos = ingest("POS", "TXN_DECLINED", "1000567890", bd(800),
+                "POS_LIMIT", "Daily POS limit exceeded",
+                "POS_SWITCH", now.minusHours(5), "SEED-POS-101");
+        ChannelIngestResponse card = ingest("CARD", "AUTH_FAILURE", "1000678901", bd(1500),
+                "CARD_3DS_FAILED", "3-D Secure authentication failed",
+                "CARD_MANAGEMENT", now.minusDays(1), "SEED-CARD-104");
+        ingest("API", "PROVIDER_ERROR", "1000789012", bd(75000),
+                "API_GATEWAY_502", "Upstream provider unavailable",
+                "API_GATEWAY", now.minusDays(1), "SEED-API-105");
+        ingest("USSD", "NETWORK_ERROR", "1000890123", bd(500),
+                "USSD_SESSION_DROPPED", "USSD session dropped before confirmation",
+                "USSD_GATEWAY", now.minusDays(2), "SEED-USSD-106");
+        ingest("SWIFT", "TXN_FAILED", "1001123456", bd(250000),
+                "SWIFT_TIMEOUT", "SWIFT acknowledgement timeout",
+                "SWIFT_INTERFACE", now.minusDays(2), "SEED-SWIFT-113");
+        ingest("MOBILE", "FRAUD_SUSPECTED", "1000901234", bd(48000),
+                "FRAUD_RISK_SCORE", "Risk score above threshold",
+                "FRAUD_ENGINE", now.minusHours(6), "SEED-FRAUD-107");
+        ingest("ATM", "SYSTEM_ERROR", "1001012345", null,
+                "ATM_HOST_DOWN", "ATM host unreachable",
+                "ATM_MONITOR", now.minusMinutes(30), "SEED-ATM-HOST-102");
+        ChannelIngestResponse reversed = ingest("BRANCH", "TXN_REVERSED", "1019501030289", bd(5000),
+                "BRANCH_REVERSAL", "Teller reversal posted",
+                "CORE_BANKING", now.minusDays(4), "SEED-REV-101");
+        ingest("AGENT", "TXN_FAILED", "1000789012", bd(3000),
+                "AGENT_FLOAT_LOW", "Agent float insufficient",
+                "AGENT_BANKING", now.minusHours(8), "SEED-AGENT-105");
+
+        markAlert(atm.alertReference(), AlertStatus.ACKNOWLEDGED, "demo.manager", now.minusMinutes(35), null);
+        markAlert(pos.alertReference(), AlertStatus.ACKNOWLEDGED, "demo.officer", now.minusHours(4),
+                "Customer contacted; limit explained.");
+        markAlert(card.alertReference(), AlertStatus.RESOLVED, "demo.compliance", now.minusHours(20),
+                "Customer re-authenticated successfully. No fraud indicators.");
+        markAlert(reversed.alertReference(), AlertStatus.RESOLVED, "demo.officer", now.minusDays(4).plusHours(1),
+                "Reversal confirmed in core banking.");
+    }
+
+    private ChannelIngestResponse ingest(String channel, String eventType, String accountNo, BigDecimal amount,
+                                         String errorCode, String errorMessage, String source,
+                                         LocalDateTime occurredAt, String dedupeKey) {
+        ChannelIngestRequest request = new ChannelIngestRequest(
+                null, channel, eventType, accountNo, null, null, null,
+                amount, "ETB", null, errorCode, errorMessage, source, null,
+                occurredAt, dedupeKey, null, null
+        );
+        return channelAlertService.ingest(request, "demo.seed");
+    }
+
+    private void markAlert(String reference, AlertStatus status, String actor, LocalDateTime at, String note) {
+        if (reference == null) return;
+        alertRecordRepository.findByReference(reference).ifPresent(alert -> {
+            alert.setStatus(status);
+            if (status == AlertStatus.ACKNOWLEDGED) {
+                alert.setAcknowledgedBy(actor);
+                alert.setAcknowledgedAt(at);
+            } else if (status == AlertStatus.RESOLVED) {
+                alert.setResolvedBy(actor);
+                alert.setResolvedAt(at);
+                alert.setResolutionNote(note);
+            }
+            alert.setCreatedAt(at.minusMinutes(5));
+            alertRecordRepository.save(alert);
+        });
+    }
+
+    private BigDecimal bd(double value) {
+        return BigDecimal.valueOf(value);
     }
 
     private void seedAuditLogs() {

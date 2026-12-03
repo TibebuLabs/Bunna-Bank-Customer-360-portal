@@ -18,6 +18,8 @@ public enum Role {
             Permission.SMS_SEND,
             Permission.SMS_APPROVE_BULK,
             Permission.SMS_VIEW,
+            Permission.ALERT_VIEW,
+            Permission.ALERT_MANAGE,
             Permission.REPORT_VIEW,
             Permission.REPORT_EXPORT,
             Permission.USER_MANAGE,
@@ -32,6 +34,7 @@ public enum Role {
             Permission.UNLOCK_VIEW,
             Permission.SMS_SEND,
             Permission.SMS_VIEW,
+            Permission.ALERT_VIEW,
             Permission.REPORT_VIEW
     )),
 
@@ -40,6 +43,7 @@ public enum Role {
             Permission.UNLOCK_REQUEST,
             Permission.UNLOCK_VIEW,
             Permission.SMS_VIEW,
+            Permission.ALERT_VIEW,
             Permission.REPORT_VIEW
     )),
 
@@ -50,6 +54,8 @@ public enum Role {
             Permission.UNLOCK_VIEW,
             Permission.SMS_VIEW,
             Permission.SMS_APPROVE_BULK,
+            Permission.ALERT_VIEW,
+            Permission.ALERT_MANAGE,
             Permission.REPORT_VIEW,
             Permission.REPORT_EXPORT,
             Permission.AUDIT_VIEW
@@ -59,6 +65,8 @@ public enum Role {
             Permission.CUSTOMER_VIEW,
             Permission.UNLOCK_VIEW,
             Permission.REPORT_VIEW,
+            Permission.ALERT_VIEW,
+            Permission.ALERT_MANAGE,
             Permission.USER_MANAGE,
             Permission.ROLE_ASSIGN,
             Permission.AUDIT_VIEW,
