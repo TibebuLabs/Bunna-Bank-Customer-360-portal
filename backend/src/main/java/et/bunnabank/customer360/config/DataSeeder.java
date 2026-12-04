@@ -135,32 +135,48 @@ public class DataSeeder implements CommandLineRunner {
     private void seedUsers() {
         if (userRepository.count() > 0) return;
 
-        seedUser("admin", "Admin@123", "Abebe Kebede", Role.SUPER_ADMIN, "admin@bunnabank.et", "0911000001");
-        seedUser("manager", "Manager@123", "Selam Tesfaye", Role.BRANCH_MANAGER, "manager@bunnabank.et", "0911000002");
-        seedUser("officer", "Officer@123", "Daniel Bekele", Role.OFFICER, "officer@bunnabank.et", "0911000003");
-        seedUser("teller", "Teller@123", "Meron Haile", Role.TELLER, "teller@bunnabank.et", "0911000004");
-        seedUser("compliance", "Compliance@123", "Hanna Girma", Role.COMPLIANCE, "compliance@bunnabank.et", "0911000005");
-        seedUser("itadmin", "Itadmin@123", "Yonas Mekonnen", Role.IT_ADMIN, "itadmin@bunnabank.et", "0911000006");
-        seedUser("demo", "demo", "Demo User", Role.OFFICER, "demo@bunnabank.et", "0911000007");
+        // Head-office roles stay bank-wide.
+        seedUser("admin", "Admin@123", "Abebe Kebede", Role.SUPER_ADMIN, "admin@bunnabank.et", "0911000001", null, true);
+        seedUser("compliance", "Compliance@123", "Hanna Girma", Role.COMPLIANCE, "compliance@bunnabank.et", "0911000005", null, true);
+        seedUser("itadmin", "Itadmin@123", "Yonas Mekonnen", Role.IT_ADMIN, "itadmin@bunnabank.et", "0911000006", null, true);
 
-        seedUser("demo.supervisor", "Demo@123", "Demo Supervisor", Role.SUPER_ADMIN, "demo.supervisor@bunnabank.et", "0911000101");
-        seedUser("demo.manager", "Demo@123", "Demo Branch Manager", Role.BRANCH_MANAGER, "demo.manager@bunnabank.et", "0911000102");
-        seedUser("demo.officer", "Demo@123", "Demo Officer", Role.OFFICER, "demo.officer@bunnabank.et", "0911000103");
-        seedUser("demo.teller", "Demo@123", "Demo Teller", Role.TELLER, "demo.teller@bunnabank.et", "0911000104");
-        seedUser("demo.compliance", "Demo@123", "Demo Compliance", Role.COMPLIANCE, "demo.compliance@bunnabank.et", "0911000105");
-        seedUser("demo.it", "Demo@123", "Demo IT Administrator", Role.IT_ADMIN, "demo.it@bunnabank.et", "0911000106");
+        // Branch roles are bound to Main branch (SOL 101) for the demo.
+        seedUser("manager", "Manager@123", "Selam Tesfaye", Role.BRANCH_MANAGER, "manager@bunnabank.et", "0911000002", "101", true);
+        seedUser("officer", "Officer@123", "Daniel Bekele", Role.OFFICER, "officer@bunnabank.et", "0911000003", "101", true);
+        seedUser("teller", "Teller@123", "Meron Haile", Role.TELLER, "teller@bunnabank.et", "0911000004", "101", true);
+        seedUser("demo", "demo", "Demo User", Role.OFFICER, "demo@bunnabank.et", "0911000007", "101", true);
+
+        seedUser("demo.supervisor", "Demo@123", "Demo Supervisor", Role.SUPER_ADMIN, "demo.supervisor@bunnabank.et", "0911000101", null, true);
+        seedUser("demo.manager", "Demo@123", "Demo Branch Manager", Role.BRANCH_MANAGER, "demo.manager@bunnabank.et", "0911000102", "101", true);
+        seedUser("demo.officer", "Demo@123", "Demo Officer", Role.OFFICER, "demo.officer@bunnabank.et", "0911000103", "101", true);
+        seedUser("demo.teller", "Demo@123", "Demo Teller", Role.TELLER, "demo.teller@bunnabank.et", "0911000104", "101", true);
+        seedUser("demo.compliance", "Demo@123", "Demo Compliance", Role.COMPLIANCE, "demo.compliance@bunnabank.et", "0911000105", null, true);
+        seedUser("demo.it", "Demo@123", "Demo IT Administrator", Role.IT_ADMIN, "demo.it@bunnabank.et", "0911000106", null, true);
+
+        // Additional Main branch staff, including locked CBS users for the unlock demo.
+        seedUser("cbs101.officer", "Demo@123", "Getachew Desta", Role.OFFICER, "getachew.desta@bunnabank.et", "0911000201", "101", false);
+        seedUser("cbs101.teller", "Demo@123", "Hirut Alemu", Role.TELLER, "hirut.alemu@bunnabank.et", "0911000202", "101", false);
+        seedUser("cbs101.service", "Demo@123", "Rahel Tesfaye", Role.OFFICER, "rahel.tesfaye@bunnabank.et", "0911000203", "101", true);
+        seedUser("cbs101.support", "Demo@123", "Nahom Girma", Role.TELLER, "nahom.girma@bunnabank.et", "0911000204", "101", true);
+
+        // Another branch, to prove that Main branch users cannot unlock them.
+        seedUser("cbs102.manager", "Demo@123", "Bersabeh Kassa", Role.BRANCH_MANAGER, "bersabeh.kassa@bunnabank.et", "0911000301", "102", true);
+        seedUser("cbs102.officer", "Demo@123", "Samuel Tadesse", Role.OFFICER, "samuel.tadesse@bunnabank.et", "0911000302", "102", false);
+        seedUser("cbs102.teller", "Demo@123", "Liya Bekele", Role.TELLER, "liya.bekele@bunnabank.et", "0911000303", "102", false);
     }
 
-    private void seedUser(String username, String rawPassword, String fullName, Role role, String email, String phone) {
+    private void seedUser(String username, String rawPassword, String fullName, Role role,
+                          String email, String phone, String branchCode, boolean active) {
         AppUser user = new AppUser();
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setFullName(fullName);
         user.setRole(role);
-        user.setDistrict("Head Office");
+        user.setBranchCode(branchCode);
+        user.setDistrict(branchCode == null ? "Head Office" : "Main");
         user.setEmail(email);
         user.setPhone(phone);
-        user.setActive(true);
+        user.setActive(active);
         user.setCreatedAt(LocalDateTime.now().minusMonths(6));
         userRepository.save(user);
     }
@@ -582,6 +598,9 @@ public class DataSeeder implements CommandLineRunner {
         UnlockRequest request = new UnlockRequest();
         request.setCustomerName(customerName);
         request.setAccountNo(accountNo);
+        request.setBranchCode(accountRepository.findByAccountNo(accountNo)
+                .map(Account::getBranchCode)
+                .orElse("101"));
         request.setRequestType(type);
         request.setReason(reason);
         request.setStatus(status);

@@ -78,6 +78,7 @@ public class UnlockService {
 
         UnlockRequest entity = new UnlockRequest();
         entity.setAccountNo(account.getAccountNo());
+        entity.setBranchCode(account.getBranchCode());
         entity.setCustomerName(account.getCustomer().getFullName());
         entity.setRequestType(parseType(request.requestType()));
         entity.setReason(request.reason().trim());
@@ -104,7 +105,9 @@ public class UnlockService {
 
     @Transactional
     public UnlockRequestDto verifyOtp(String username, Long id, String code) {
+        AppUser user = requireUser(username);
         UnlockRequest entity = requireRequest(id);
+        assertCanSeeRequest(user, entity);
         if (entity.getStatus() != UnlockStatus.PENDING_VERIFICATION) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "This request is not awaiting verification");
         }
@@ -133,7 +136,9 @@ public class UnlockService {
 
     @Transactional
     public UnlockRequestDto approve(String username, Long id, String note) {
+        AppUser user = requireUser(username);
         UnlockRequest entity = requireRequest(id);
+        assertCanSeeRequest(user, entity);
         if (entity.getStatus() != UnlockStatus.PENDING_APPROVAL) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Only requests awaiting approval can be approved");
         }
@@ -159,7 +164,9 @@ public class UnlockService {
 
     @Transactional
     public UnlockRequestDto reject(String username, Long id, String note) {
+        AppUser user = requireUser(username);
         UnlockRequest entity = requireRequest(id);
+        assertCanSeeRequest(user, entity);
         if (entity.getStatus() != UnlockStatus.PENDING_APPROVAL) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Only requests awaiting approval can be rejected");
         }
@@ -176,20 +183,31 @@ public class UnlockService {
     public UnlockListResponse list(String username, String status) {
         AppUser user = requireUser(username);
         boolean canSeeAll = user.getRole().getPermissions().contains(Permission.UNLOCK_APPROVE);
+        String branchCode = accessService.scopeBranch(user);
 
         List<UnlockRequest> entities;
         if (status != null && !status.isBlank()) {
             UnlockStatus parsed = parseStatus(status);
-            if (canSeeAll) {
+            if (canSeeAll && branchCode == null) {
                 entities = requestRepository.findByStatusOrderByCreatedAtAsc(parsed);
+            } else if (canSeeAll) {
+                entities = requestRepository.findByBranchCodeAndStatusOrderByCreatedAtAsc(branchCode, parsed);
             } else {
                 entities = requestRepository.findByRequestedByOrderByCreatedAtDesc(username)
-                        .stream().filter(r -> r.getStatus() == parsed).toList();
+                        .stream()
+                        .filter(r -> r.getStatus() == parsed)
+                        .filter(r -> branchCode == null || branchCode.equals(r.getBranchCode()))
+                        .toList();
             }
-        } else if (canSeeAll) {
+        } else if (canSeeAll && branchCode == null) {
             entities = requestRepository.findAllByOrderByCreatedAtDesc();
+        } else if (canSeeAll) {
+            entities = requestRepository.findByBranchCodeOrderByCreatedAtDesc(branchCode);
         } else {
-            entities = requestRepository.findByRequestedByOrderByCreatedAtDesc(username);
+            entities = requestRepository.findByRequestedByOrderByCreatedAtDesc(username)
+                    .stream()
+                    .filter(r -> branchCode == null || branchCode.equals(r.getBranchCode()))
+                    .toList();
         }
 
         List<UnlockRequestDto> dtos = entities.stream().map(this::toDto).toList();
@@ -197,17 +215,53 @@ public class UnlockService {
     }
 
     @Transactional(readOnly = true)
-    public UnlockStatsDto stats() {
-        long pending = requestRepository.countByStatus(UnlockStatus.PENDING_VERIFICATION)
-                + requestRepository.countByStatus(UnlockStatus.PENDING_APPROVAL);
-        long completed = requestRepository.countByStatus(UnlockStatus.COMPLETED);
-        long rejected = requestRepository.countByStatus(UnlockStatus.REJECTED);
-        return new UnlockStatsDto(pending, completed, rejected, requestRepository.count());
+    public UnlockStatsDto stats(String username) {
+        AppUser user = requireUser(username);
+        boolean canSeeAll = user.getRole().getPermissions().contains(Permission.UNLOCK_APPROVE);
+        if (!canSeeAll) {
+            List<UnlockRequest> own = requestRepository.findByRequestedByOrderByCreatedAtDesc(username);
+            long pending = own.stream()
+                    .filter(r -> r.getStatus() == UnlockStatus.PENDING_VERIFICATION
+                            || r.getStatus() == UnlockStatus.PENDING_APPROVAL)
+                    .count();
+            long completed = own.stream().filter(r -> r.getStatus() == UnlockStatus.COMPLETED).count();
+            long rejected = own.stream().filter(r -> r.getStatus() == UnlockStatus.REJECTED).count();
+            return new UnlockStatsDto(pending, completed, rejected, own.size());
+        }
+
+        String branchCode = accessService.scopeBranch(user);
+
+        long pending;
+        long completed;
+        long rejected;
+        long total;
+        if (branchCode == null) {
+            pending = requestRepository.countByStatus(UnlockStatus.PENDING_VERIFICATION)
+                    + requestRepository.countByStatus(UnlockStatus.PENDING_APPROVAL);
+            completed = requestRepository.countByStatus(UnlockStatus.COMPLETED);
+            rejected = requestRepository.countByStatus(UnlockStatus.REJECTED);
+            total = requestRepository.count();
+        } else {
+            pending = requestRepository.countByBranchCodeAndStatus(branchCode, UnlockStatus.PENDING_VERIFICATION)
+                    + requestRepository.countByBranchCodeAndStatus(branchCode, UnlockStatus.PENDING_APPROVAL);
+            completed = requestRepository.countByBranchCodeAndStatus(branchCode, UnlockStatus.COMPLETED);
+            rejected = requestRepository.countByBranchCodeAndStatus(branchCode, UnlockStatus.REJECTED);
+            total = requestRepository.countByBranchCode(branchCode);
+        }
+        return new UnlockStatsDto(pending, completed, rejected, total);
     }
 
     private UnlockRequest requireRequest(Long id) {
         return requestRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Unlock request not found"));
+    }
+
+    private void assertCanSeeRequest(AppUser user, UnlockRequest request) {
+        if (accessService.isBankWide(user)) return;
+        String requestBranch = request.getBranchCode();
+        if (requestBranch != null && !requestBranch.equals(user.getBranchCode())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This request belongs to another branch");
+        }
     }
 
     private AppUser requireUser(String username) {
@@ -241,6 +295,7 @@ public class UnlockService {
                 entity.getId(),
                 entity.getCustomerName(),
                 entity.getAccountNo(),
+                entity.getBranchCode(),
                 entity.getRequestType().name(),
                 entity.getReason(),
                 entity.getStatus().name(),

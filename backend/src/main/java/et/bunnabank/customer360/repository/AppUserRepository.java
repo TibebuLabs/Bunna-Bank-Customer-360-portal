@@ -15,5 +15,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     List<AppUser> findAllByOrderByFullNameAsc();
 
+    List<AppUser> findByBranchCodeOrderByFullNameAsc(String branchCode);
+
     Optional<AppUser> findFirstByRoleAndActiveTrue(Role role);
 }

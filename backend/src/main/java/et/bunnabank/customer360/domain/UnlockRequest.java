@@ -19,6 +19,9 @@ public class UnlockRequest extends BaseEntity {
     @Column(name = "account_no", nullable = false, length = 30)
     private String accountNo;
 
+    @Column(name = "branch_code", length = 20)
+    private String branchCode;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "request_type", nullable = false, length = 30)
     private UnlockRequestType requestType;
@@ -83,6 +86,14 @@ public class UnlockRequest extends BaseEntity {
 
     public void setAccountNo(String accountNo) {
         this.accountNo = accountNo;
+    }
+
+    public String getBranchCode() {
+        return branchCode;
+    }
+
+    public void setBranchCode(String branchCode) {
+        this.branchCode = branchCode;
     }
 
     public UnlockRequestType getRequestType() {

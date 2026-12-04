@@ -37,8 +37,8 @@ public class UnlockController {
     }
 
     @GetMapping("/stats")
-    public UnlockStatsDto stats() {
-        return unlockService.stats();
+    public UnlockStatsDto stats(Authentication authentication) {
+        return unlockService.stats(authentication.getName());
     }
 
     @PostMapping("/requests")

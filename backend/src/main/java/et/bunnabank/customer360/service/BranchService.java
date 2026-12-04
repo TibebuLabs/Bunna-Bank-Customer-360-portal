@@ -1,11 +1,14 @@
 package et.bunnabank.customer360.service;
 
+import et.bunnabank.customer360.domain.AppUser;
 import et.bunnabank.customer360.domain.Branch;
 import et.bunnabank.customer360.dto.BranchDto;
 import et.bunnabank.customer360.dto.BranchListResponse;
 import et.bunnabank.customer360.dto.CreateBranchRequest;
 import et.bunnabank.customer360.exception.ApiException;
+import et.bunnabank.customer360.repository.AppUserRepository;
 import et.bunnabank.customer360.repository.BranchRepository;
+import et.bunnabank.customer360.security.AccessService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,17 +19,33 @@ import java.util.List;
 public class BranchService {
 
     private final BranchRepository branchRepository;
+    private final AppUserRepository userRepository;
+    private final AccessService accessService;
     private final AuditService auditService;
 
-    public BranchService(BranchRepository branchRepository, AuditService auditService) {
+    public BranchService(
+            BranchRepository branchRepository,
+            AppUserRepository userRepository,
+            AccessService accessService,
+            AuditService auditService
+    ) {
         this.branchRepository = branchRepository;
+        this.userRepository = userRepository;
+        this.accessService = accessService;
         this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
-    public BranchListResponse list() {
+    public BranchListResponse list(String username) {
+        AppUser user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
+        String scopeBranch = accessService.scopeBranch(user);
         List<BranchDto> branches = branchRepository.findAllByOrderByRegionAscNameAsc()
-                .stream().map(this::toDto).toList();
+                .stream()
+                .filter(branch -> scopeBranch == null
+                        || scopeBranch.equals(String.valueOf(branch.getSolId())))
+                .map(this::toDto)
+                .toList();
         return new BranchListResponse(branches, branches.size());
     }
 

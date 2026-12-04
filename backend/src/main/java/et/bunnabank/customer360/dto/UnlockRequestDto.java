@@ -6,6 +6,7 @@ public record UnlockRequestDto(
         Long id,
         String customerName,
         String accountNo,
+        String branchCode,
         String requestType,
         String reason,
         String status,
