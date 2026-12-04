@@ -27,8 +27,8 @@ public class BranchController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('customer:view')")
-    public BranchListResponse list() {
-        return branchService.list();
+    public BranchListResponse list(Authentication authentication) {
+        return branchService.list(authentication.getName());
     }
 
     @PostMapping

@@ -32,8 +32,8 @@ public class UserController {
     }
 
     @GetMapping
-    public List<UserDto> list() {
-        return userAdminService.list();
+    public List<UserDto> list(Authentication authentication) {
+        return userAdminService.list(authentication.getName());
     }
 
     @PostMapping

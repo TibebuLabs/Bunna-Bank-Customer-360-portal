@@ -171,7 +171,7 @@ export default function Dashboard() {
   const navItems = [
     { key: "search", label: t.navSearch, icon: HiMagnifyingGlass, perm: "customer:view" },
     { key: "reports", label: t.navReports, icon: HiChartBar, perm: "report:view" },
-    { key: "unlock", label: t.navUnlock || "Account Unlock", icon: HiLockOpen, perm: "account:unlock:view" },
+    { key: "unlock", label: t.navUnlock || "Unlock CBS Users", icon: HiLockOpen, perm: "account:unlock:view" },
     { key: "sms", label: t.navSms || "SMS Center", icon: HiChatBubbleLeftRight, perm: "sms:view" },
     { key: "alerts", label: t.navAlerts || "Channel Alerts", icon: HiBellAlert, perm: "alert:view" },
     { key: "branches", label: t.navBranches, icon: HiCodeBracket, perm: "customer:view" },

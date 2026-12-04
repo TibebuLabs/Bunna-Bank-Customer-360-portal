@@ -1,6 +1,7 @@
 package et.bunnabank.customer360.service;
 
 import et.bunnabank.customer360.domain.AppUser;
+import et.bunnabank.customer360.domain.Branch;
 import et.bunnabank.customer360.domain.Permission;
 import et.bunnabank.customer360.domain.Role;
 import et.bunnabank.customer360.dto.AuthResponse;
@@ -11,6 +12,7 @@ import et.bunnabank.customer360.dto.RegisterRequest;
 import et.bunnabank.customer360.dto.UserDto;
 import et.bunnabank.customer360.exception.ApiException;
 import et.bunnabank.customer360.repository.AppUserRepository;
+import et.bunnabank.customer360.repository.BranchRepository;
 import et.bunnabank.customer360.security.JwtService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -37,6 +39,7 @@ public class AuthService {
     }
 
     private final AppUserRepository userRepository;
+    private final BranchRepository branchRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuditService auditService;
@@ -44,12 +47,14 @@ public class AuthService {
 
     public AuthService(
             AppUserRepository userRepository,
+            BranchRepository branchRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             AuditService auditService,
             @Value("${app.demo.enabled:false}") boolean demoEnabled
     ) {
         this.userRepository = userRepository;
+        this.branchRepository = branchRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.auditService = auditService;
@@ -99,16 +104,17 @@ public class AuthService {
 
         PasswordPolicy.validate(request.password());
         Role role = parsePublicRole(request.role());
+        Branch branch = requireRegistrationBranch(request.branchCode());
 
         AppUser user = new AppUser();
         user.setFullName(request.fullName().trim());
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(role);
-        user.setBranchCode(blankToNull(request.branchCode()));
+        user.setBranchCode(String.valueOf(branch.getSolId()));
         user.setEmail(blankToNull(request.email()));
         user.setPhone(blankToNull(request.phone()));
-        user.setDistrict("Head Office");
+        user.setDistrict(branch.getDistrict() == null ? "Head Office" : branch.getDistrict());
         user.setActive(true);
         user.setCreatedAt(LocalDateTime.now());
         userRepository.save(user);
@@ -160,6 +166,27 @@ public class AuthService {
     private AppUser requireUser(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
+    }
+
+    /**
+     * Public self-registration is limited to Officer and Teller accounts, and
+     * both are branch roles. A branch code is therefore mandatory: allowing a
+     * branchless branch role would either leak cross-branch data or, with the
+     * fail-closed scope rules, leave the new account unable to see anything.
+     */
+    private Branch requireRegistrationBranch(String rawBranchCode) {
+        String branchCode = blankToNull(rawBranchCode);
+        if (branchCode == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Branch code is required for Officer and Teller registration");
+        }
+        Integer solId;
+        try {
+            solId = Integer.valueOf(branchCode);
+        } catch (NumberFormatException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Branch code must be a numeric SOL ID, for example 101");
+        }
+        return branchRepository.findBySolId(solId)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Unknown branch code: " + branchCode));
     }
 
     private Role parsePublicRole(String raw) {

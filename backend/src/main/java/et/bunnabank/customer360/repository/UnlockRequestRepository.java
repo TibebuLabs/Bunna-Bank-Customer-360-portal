@@ -15,7 +15,15 @@ public interface UnlockRequestRepository extends JpaRepository<UnlockRequest, Lo
 
     List<UnlockRequest> findByRequestedByOrderByCreatedAtDesc(String requestedBy);
 
+    List<UnlockRequest> findByBranchCodeOrderByCreatedAtDesc(String branchCode);
+
+    List<UnlockRequest> findByBranchCodeAndStatusOrderByCreatedAtAsc(String branchCode, UnlockStatus status);
+
     boolean existsByAccountNoAndStatusIn(String accountNo, Collection<UnlockStatus> statuses);
 
     long countByStatus(UnlockStatus status);
+
+    long countByBranchCode(String branchCode);
+
+    long countByBranchCodeAndStatus(String branchCode, UnlockStatus status);
 }

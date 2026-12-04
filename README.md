@@ -1,6 +1,6 @@
 # Bunna Bank Customer 360 Portal
 
-A demo-ready staff banking portal. The frontend is React + Vite (Tailwind), and the backend is a detailed **Spring Boot 3.5 / Java 21** service with role-based access control, an account-unlock workflow, full SMS lifecycle management, channel-failure alerting, and an audit trail.
+A demo-ready staff banking portal. The frontend is React + Vite (Tailwind), and the backend is a detailed **Spring Boot 3.5 / Java 21** service with branch-scoped role-based access control, CBS staff unlock and ERP password reset, an account-unlock workflow, full SMS lifecycle management, channel-failure alerting, and an audit trail.
 
 The former Node/Express + Vercel serverless backend has been removed. Everything now runs against the Spring Boot API.
 
@@ -57,21 +57,23 @@ Open **http://localhost:5173**. Vite proxies `/api` to `http://localhost:8080`.
 
 Use a demo role button on the login page, or use any of these accounts:
 
-| Username | Password | Role |
-| --- | --- | --- |
-| `admin` | `Admin@123` | Super Administrator |
-| `manager` | `Manager@123` | Branch Manager |
-| `officer` | `Officer@123` | Customer Service Officer |
-| `teller` | `Teller@123` | Teller |
-| `compliance` | `Compliance@123` | Compliance & Audit |
-| `itadmin` | `Itadmin@123` | IT Administrator |
-| `demo` | `demo` | Customer Service Officer |
+| Username | Password | Role | Branch scope |
+| --- | --- | --- | --- |
+| `admin` | `Admin@123` | Super Administrator | Bank-wide |
+| `manager` | `Manager@123` | Branch Manager | Main (`101`) |
+| `officer` | `Officer@123` | Customer Service Officer | Main (`101`) |
+| `teller` | `Teller@123` | Teller | Main (`101`) |
+| `compliance` | `Compliance@123` | Compliance & Audit | Bank-wide |
+| `itadmin` | `Itadmin@123` | IT Administrator | Bank-wide |
+| `demo` | `demo` | Customer Service Officer | Main (`101`) |
 
 The one-click demo buttons map to dedicated seeded accounts (`demo.supervisor`, `demo.manager`, `demo.officer`, `demo.teller`, `demo.compliance`, `demo.it`, all with password `Demo@123`).
 
-> Demo accounts are **bank-wide** (`branchCode = null`) so every role can search all seeded customers.
+> Branch roles are bound to **Main branch (SOL `101`)**. They only see that branch's accounts, reports, unlock requests and staff. Super Admin, Compliance and IT Admin stay bank-wide.
 
-Demo mode seeds **13 staff accounts, 20 branches, 60 customers, 77 accounts**, 11 SMS templates, 32 SMS messages with lifecycle history, 9 alert rules, 12 channel alerts, an SMS opt-out, failed transactions across channels, unlock requests, and audit events. All of it is in-memory and resets when the backend restarts.
+Demo mode seeds **20 staff accounts, 20 branches, 60 customers, 77 accounts**, 10 SMS templates, 9 base SMS messages plus alert-generated traffic (40 messages after the failure monitor runs), 9 alert rules, 12 seeded channel events plus monitor-generated alerts (16 alerts after startup), an SMS opt-out, failed transactions across every channel, 4 unlock requests, and audit events. It also seeds locked CBS users in branch `101` (for unlock demos) and branch `102` (to demonstrate cross-branch denial). All of it is in-memory and resets when the backend restarts.
+
+For exact demo logins, seed records, feature-by-feature steps, expected results, and known review findings, see **[DEMO_TEST_GUIDE.md](DEMO_TEST_GUIDE.md)**.
 
 ---
 
@@ -80,12 +82,13 @@ Demo mode seeds **13 staff accounts, 20 branches, 60 customers, 77 accounts**, 1
 | Area | What to try |
 | --- | --- |
 | Customer search | Search `Tibebu`, `Tigist`, or `0911234567`. Click an account card to load transactions. |
-| Reports | Live bank / district / branch summaries computed from the seeded portfolio, with balances and status breakdowns. |
-| Branches | Browse the 20 seeded branches. Managers can register a new branch. |
-| Account Unlock | Raise a request, confirm the demo OTP, then approve or reject it from a supervisor account. |
+| Reports | Live bank / district / branch summaries computed from the seeded portfolio, with balances and status breakdowns. Branch users only see their own branch. |
+| Branches | Browse seeded branches. Branch users see only their own branch; only a Super Admin can register a new one. |
+| Unlock CBS Users | As `manager`, unlock `cbs101.teller` or `cbs101.officer` with a User ID and remark, then reset an ERP password from the branch directory. Trying `cbs102.*` is denied. |
+| Customer Accounts | Raise a customer unlock request, confirm the demo OTP, then approve or reject it from a supervisor account. |
 | SMS Center | Review the delivery log and timeline, send single or bulk messages, schedule or cancel, retry failures, explore analytics and templates, and manage opt-outs. |
 | Channel Alerts | Track failures across ATM, POS, mobile, online, USSD, card, API, SWIFT and agent channels. Acknowledge, escalate, resolve, resend notifications, tune rules, and simulate an event. |
-| Users & Roles | Create staff, change roles (Super Admin / IT Admin), enable or disable accounts. |
+| Users & Roles | Create staff, change roles (Super Admin / IT Admin), enable or disable accounts. Branch managers are limited to their own branch and to Officer/Teller roles. |
 | Audit Trail | Inspect security events with actor, entity, and timestamp. |
 | IT Support | Local Finacle/IT knowledge base with optional Gemini AI answers. |
 
@@ -95,20 +98,38 @@ Demo mode seeds **13 staff accounts, 20 branches, 60 customers, 77 accounts**, 1
 
 Permissions are defined once in `Role.java` and enforced on the server with Spring Security authorities. The frontend hides navigation a role cannot use, but the server is the source of truth.
 
-| Role | Highlights |
-| --- | --- |
-| `SUPER_ADMIN` | Every permission, including role assignment, alert management and system configuration |
-| `BRANCH_MANAGER` | Customer view, unlock approval, SMS send, channel alerts (view + manage), user management (Officer/Teller only), audit, branch management |
-| `OFFICER` | Customer view, unlock request, SMS send, channel alert view |
-| `TELLER` | Customer view, unlock request, SMS view, channel alert view |
-| `COMPLIANCE` | Customer view, unlock approval, SMS view, channel alerts (view + manage), audit, report export |
-| `IT_ADMIN` | User and role management, channel alerts (view + manage), audit, customer view, unlock view |
+| Role | Highlights | Scope |
+| --- | --- | --- |
+| `SUPER_ADMIN` | Every permission, including role assignment, branch management and system configuration | Bank-wide |
+| `BRANCH_MANAGER` | Customer view, account unlock approval, CBS user unlock, ERP password reset, SMS send, channel alerts (view + manage), user management (Officer/Teller only), audit | Own branch |
+| `OFFICER` | Customer view, account unlock request, SMS send, channel alert view | Own branch |
+| `TELLER` | Customer view, account unlock request, SMS view, channel alert view | Own branch |
+| `COMPLIANCE` | Customer view, account unlock approval, CBS user view, SMS view, channel alerts (view + manage), audit, report export | Bank-wide |
+| `IT_ADMIN` | User and role management, CBS user unlock, ERP password reset, channel alerts (view + manage), audit, customer view, unlock view | Bank-wide |
 
 Public registration is restricted to **Officer** or **Teller**; privileged roles require `ROLE_ASSIGN`.
 
+### Branch scoping
+
+- `AccessService` is the single source of truth. It compares the caller's `branchCode` with the account, branch, user or unlock request being touched.
+- Customer search, transactions, reports, branch directory, unlock requests, and user administration are all filtered on the server.
+- Head-office roles (`SUPER_ADMIN`, `COMPLIANCE`, `IT_ADMIN`) remain bank-wide. A branch role with no branch code is treated as bank-wide for backwards compatibility.
+- A branch manager cannot create, edit, disable or reset a user from another branch, and cannot assign privileged roles.
+
 ---
 
-## Account unlock workflow
+## CBS user unlock and ERP password reset
+
+The **Unlock CBS Users** page has two parts:
+
+1. **Unlock form** - enter the staff `User ID` and optional `Remarks`, then press the green **UnLock** button. The red **Clear** button resets the form.
+2. **Branch CBS directory** - lists the CBS users visible to the caller with status, role, branch and last login. Locked users can be unlocked; active users can be locked; any visible user can have their ERP password reset.
+
+`POST /api/cbs-users/unlock` sets the staff account back to active. `POST /api/cbs-users/{id}/reset-password` generates a temporary password, stores only its BCrypt hash, shows the password once in the UI, and records an `ERP_PASSWORD_RESET` audit event. Seeded locked users include `cbs101.officer`, `cbs101.teller`, `cbs102.officer` and `cbs102.teller`.
+
+---
+
+## Customer account unlock workflow
 
 1. An Officer/Teller creates a request with `POST /api/unlock/requests`.
 2. The API generates a 6-digit code (valid 10 minutes) and returns a `referenceCode` and `requestId`. In demo mode it also returns `demoOtp` so the flow can be shown without an SMS gateway.
@@ -116,7 +137,7 @@ Public registration is restricted to **Officer** or **Teller**; privileged roles
 4. A Manager/Compliance/Super Admin calls `POST /api/unlock/requests/{id}/approve` (or `/reject`).
 5. Approving an `UNLOCK` request reactivates a non-active account.
 
-Every step is written to the audit trail.
+Every request stores its `branchCode`. Branch managers only see, verify, approve or reject requests for their own branch. Every step is written to the audit trail.
 
 ---
 
@@ -202,7 +223,7 @@ Customer and transaction DTOs intentionally use Oracle/Finacle uppercase keys (`
 The summary is computed from the live account data and scoped to the caller's branch where applicable. It returns bank totals, a district breakdown, and a per-branch breakdown with balances.
 
 
-### Account unlock
+### Customer account unlock
 | Method | Path |
 | --- | --- |
 | `GET` | `/unlock/requests?status=` |
@@ -211,6 +232,16 @@ The summary is computed from the live account data and scoped to the caller's br
 | `POST` | `/unlock/requests/{id}/verify` |
 | `POST` | `/unlock/requests/{id}/approve` |
 | `POST` | `/unlock/requests/{id}/reject` |
+
+### CBS users and ERP passwords
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/cbs-users?status=&query=` | Branch-scoped CBS directory (`cbs:user:view`) |
+| `GET` | `/cbs-users/stats` | Total / active / locked for the caller's scope |
+| `POST` | `/cbs-users/unlock` | `{ userId, remarks }` (`cbs:user:manage`) |
+| `POST` | `/cbs-users/{id}/unlock` | Unlock from the directory |
+| `POST` | `/cbs-users/{id}/lock` | Lock a CBS user |
+| `POST` | `/cbs-users/{id}/reset-password` | Returns a one-time temporary ERP password (`erp:password:reset`) |
 
 ### SMS
 | Method | Path | Notes |
@@ -252,14 +283,14 @@ The summary is computed from the live account data and scoped to the caller's br
 Webhook tokens in demo mode: SMS callback `demo-callback-token`, inbound `demo-inbound-token`, channel alert `demo-channel-token`.
 
 ### Users, audit, health
-| Method | Path |
-| --- | --- |
-| `GET` | `/users` |
-| `POST` | `/users` |
-| `PUT` | `/users/{id}/role` |
-| `PUT` | `/users/{id}/status` |
-| `GET` | `/audit/logs` |
-| `GET` | `/health` |
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/users` | Branch managers only receive their own branch |
+| `POST` | `/users` | Branch managers can only create Officer/Teller users in their branch |
+| `PUT` | `/users/{id}/role` | Target must be in the caller's scope |
+| `PUT` | `/users/{id}/status` | Target must be in the caller's scope |
+| `GET` | `/audit/logs` | `audit:view` |
+| `GET` | `/health` | Public |
 
 ---
 

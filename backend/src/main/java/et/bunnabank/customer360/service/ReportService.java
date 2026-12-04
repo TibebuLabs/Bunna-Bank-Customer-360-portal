@@ -55,7 +55,11 @@ public class ReportService {
         AppUser user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
 
-        List<Branch> allBranches = branchRepository.findAllByOrderByRegionAscNameAsc();
+        String scopeBranch = accessService.scopeBranch(user);
+        List<Branch> allBranches = branchRepository.findAllByOrderByRegionAscNameAsc().stream()
+                .filter(branch -> scopeBranch == null
+                        || scopeBranch.equals(String.valueOf(branch.getSolId())))
+                .toList();
         Map<String, Branch> branchBySol = new HashMap<>();
         for (Branch branch : allBranches) {
             branchBySol.put(String.valueOf(branch.getSolId()), branch);

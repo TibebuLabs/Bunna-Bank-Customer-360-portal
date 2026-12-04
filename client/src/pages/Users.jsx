@@ -45,6 +45,8 @@ function can(user, permission) {
 export default function Users() {
   const currentUser = readUser();
   const canAssign = can(currentUser, "role:assign");
+  const isBranchScoped = Boolean(currentUser?.branchCode)
+    && !["SUPER_ADMIN", "COMPLIANCE", "IT_ADMIN"].includes(currentUser?.role);
 
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -122,7 +124,11 @@ export default function Users() {
       <PageHeader
         icon={HiUsers}
         title="Users & Roles"
-        subtitle="Create staff accounts, assign roles, and enable or disable access."
+        subtitle={
+          isBranchScoped
+            ? `Manage staff accounts for branch ${currentUser.branchCode} only.`
+            : "Create staff accounts, assign roles, and enable or disable access."
+        }
       >
         <RefreshButton onClick={load} loading={loading} />
         <button
@@ -135,6 +141,12 @@ export default function Users() {
 
       <ErrorBanner message={error} onClose={() => setError("")} />
       <SuccessBanner message={notice} />
+
+      {isBranchScoped && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+          Branch scope is active. You only see and manage users attached to branch <span className="font-mono font-semibold">{currentUser.branchCode}</span>.
+        </div>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <StatCard icon={HiUsers} label="Total users" value={stats.total} tone="blue" />
@@ -239,6 +251,8 @@ export default function Users() {
       {showCreate && (
         <CreateUserModal
           canAssign={canAssign}
+          isBranchScoped={isBranchScoped}
+          branchCode={currentUser?.branchCode || ""}
           onClose={() => setShowCreate(false)}
           onCreated={(created) => {
             setShowCreate(false);
@@ -251,14 +265,14 @@ export default function Users() {
   );
 }
 
-function CreateUserModal({ canAssign, onClose, onCreated }) {
+function CreateUserModal({ canAssign, isBranchScoped, branchCode, onClose, onCreated }) {
   const [form, setForm] = useState({
     fullName: "",
     username: "",
     password: "",
     role: "OFFICER",
-    branchCode: "",
-    district: "Head Office",
+    branchCode: isBranchScoped ? branchCode : "",
+    district: isBranchScoped ? "Main" : "Head Office",
     email: "",
     phone: "",
   });
@@ -317,8 +331,17 @@ function CreateUserModal({ canAssign, onClose, onCreated }) {
               {roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
             </select>
           </Field>
-          <Field label="Branch code (optional)">
-            <input className={inputClass} value={form.branchCode} onChange={set("branchCode")} placeholder="e.g. 101 (blank = bank-wide)" />
+          <Field
+            label="Branch code (optional)"
+            hint={isBranchScoped ? "Branch managers can only create users in their own branch." : undefined}
+          >
+            <input
+              className={`${inputClass} ${isBranchScoped ? "bg-gray-50 text-gray-500" : ""}`}
+              value={form.branchCode}
+              onChange={set("branchCode")}
+              readOnly={isBranchScoped}
+              placeholder="e.g. 101 (blank = bank-wide)"
+            />
           </Field>
           <Field label="District">
             <input className={inputClass} value={form.district} onChange={set("district")} placeholder="e.g. Head Office" />

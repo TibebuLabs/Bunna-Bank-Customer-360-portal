@@ -15,6 +15,9 @@ public enum Role {
             Permission.UNLOCK_REQUEST,
             Permission.UNLOCK_APPROVE,
             Permission.UNLOCK_VIEW,
+            Permission.CBS_USER_VIEW,
+            Permission.CBS_USER_MANAGE,
+            Permission.ERP_PASSWORD_RESET,
             Permission.SMS_SEND,
             Permission.SMS_APPROVE_BULK,
             Permission.SMS_VIEW,
@@ -23,8 +26,7 @@ public enum Role {
             Permission.REPORT_VIEW,
             Permission.REPORT_EXPORT,
             Permission.USER_MANAGE,
-            Permission.AUDIT_VIEW,
-            Permission.BRANCH_MANAGE
+            Permission.AUDIT_VIEW
     )),
 
     OFFICER("Customer Service Officer", Set.of(
@@ -52,6 +54,7 @@ public enum Role {
             Permission.CUSTOMER_VIEW_SENSITIVE,
             Permission.UNLOCK_APPROVE,
             Permission.UNLOCK_VIEW,
+            Permission.CBS_USER_VIEW,
             Permission.SMS_VIEW,
             Permission.SMS_APPROVE_BULK,
             Permission.ALERT_VIEW,
@@ -64,6 +67,9 @@ public enum Role {
     IT_ADMIN("IT Administrator", Set.of(
             Permission.CUSTOMER_VIEW,
             Permission.UNLOCK_VIEW,
+            Permission.CBS_USER_VIEW,
+            Permission.CBS_USER_MANAGE,
+            Permission.ERP_PASSWORD_RESET,
             Permission.REPORT_VIEW,
             Permission.ALERT_VIEW,
             Permission.ALERT_MANAGE,

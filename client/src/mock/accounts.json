@@ -1,0 +1,18 @@
+{
+  "accounts": [
+    {"accountNo":"1019501030289","branchCode":"101","accountStatus":"ACTIVE","schemType":"SBA","clrBal":1368.25,"foracid":"1019501030289","custId":"RC9000021","solId":"1019501030289","amharicName":"TTF","phoneNo":"0911234567"},
+    {"accountNo":"1019501030290","branchCode":"101","accountStatus":"ACTIVE","schemType":"CAA","clrBal":24500.00,"foracid":"1019501030290","custId":"RC4410155","solId":"1019501030290","amharicName":"TTF","phoneNo":"0911234567"},
+    {"accountNo":"1000567890","branchCode":"101","accountStatus":"ACTIVE","schemType":"TDA","clrBal":500000.00,"foracid":"1000567890","custId":"RC7743456","solId":"1000567890","amharicName":"MERON TADESSE ALEMU","phoneNo":"0944567890"},
+    {"accountNo":"2019000021","branchCode":"101","accountStatus":"ACTIVE","schemType":"SBA","clrBal":30159.00,"foracid":"2019000021","custId":"RC9000021","solId":"2019000021","amharicName":"EDEN ABERA DEMO","phoneNo":"0921000021"},
+    {"accountNo":"2020000021","branchCode":"101","accountStatus":"ACTIVE","schemType":"CAA","clrBal":123431.00,"foracid":"2020000021","custId":"RC9000021","solId":"2020000021","amharicName":"EDEN ABERA DEMO","phoneNo":"0921000021"},
+    {"accountNo":"2019000022","branchCode":"101","accountStatus":"ACTIVE","schemType":"SBA","clrBal":31538.00,"foracid":"2019000022","custId":"RC9000022","solId":"2019000022","amharicName":"FIKRU BEKELE DEMO","phoneNo":"0921000022"},
+    {"accountNo":"1000345678","branchCode":"102","accountStatus":"ACTIVE","schemType":"SBA","clrBal":340200.00,"foracid":"1000345678","custId":"RC5521234","solId":"1000345678","amharicName":"TIGIST BEKELE WORKU","phoneNo":"0922345678"},
+    {"accountNo":"1000456789","branchCode":"103","accountStatus":"FROZEN","schemType":"SBA","clrBal":8900.50,"foracid":"1000456789","custId":"RC6632345","solId":"1000456789","amharicName":"DAWIT HAILE GEBRE","phoneNo":"0933456789"},
+    {"accountNo":"1000678901","branchCode":"104","accountStatus":"DORMANT","schemType":"SBA","clrBal":0.00,"foracid":"1000678901","custId":"RC8854567","solId":"1000678901","amharicName":"SOLOMON TESFAYE BEKELE","phoneNo":"0955678901"},
+    {"accountNo":"1000901234","branchCode":"107","accountStatus":"FROZEN","clrBal":156000.00,"foracid":"1000901234","custId":"RC2187890","solId":"1000901234","amharicName":"YONAS MEKONNEN TADESSE","phoneNo":"0934567890"},
+    {"accountNo":"1001123456","branchCode":"113","accountStatus":"ACTIVE","clrBal":880000.00,"foracid":"1001123456","custId":"RC4309012","solId":"1001123456","amharicName":"GETACHEW ALEMAYEHU BEKELE","phoneNo":"0956789012"},
+    {"accountNo":"1000789012","branchCode":"105","accountStatus":"ACTIVE","clrBal":76500.00,"foracid":"1000789012","custId":"RC9965678","solId":"1000789012","amharicName":"ABEBE BIKILA DEMISSIE","phoneNo":"0912345678"},
+    {"accountNo":"1001012345","branchCode":"102","accountStatus":"ACTIVE","clrBal":43250.00,"foracid":"1001012345","custId":"RC3298901","solId":"1001012345","amharicName":"SARA AHMED MOHAMMED","phoneNo":"0945678901"},
+    {"accountNo":"1000890123","branchCode":"106","accountStatus":"ACTIVE","clrBal":12400.75,"foracid":"1000890123","custId":"RC1076789","solId":"1000890123","amharicName":"HANA GIRMA WOLDE","phoneNo":"0923456789"}
+  ]
+}
