@@ -33,6 +33,10 @@ describe("offline demo API", () => {
       const { data } = await api.post("/auth-demo-login", { role });
       expect(data.token).toMatch(/^mock-token-/);
       expect(data.user.role).toBe(role);
+      if (role === "BRANCH_MANAGER") {
+        expect(data.user.permissions).not.toContain("user:manage");
+        expect(data.user.permissions).not.toContain("audit:view");
+      }
     }
   });
 
@@ -45,6 +49,16 @@ describe("offline demo API", () => {
 
     expect(inBranch.data.customers).toHaveLength(1);
     expect(outsideBranch.data.customers).toHaveLength(0);
+  });
+
+  it("shows branch-scoped audit events to branch managers", async () => {
+    const { data: login } = await api.post("/auth-demo-login", { role: "BRANCH_MANAGER" });
+    storage.set("user", JSON.stringify(login.user));
+
+    const { data: logs } = await api.get("/audit/logs");
+
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs.every((log) => log.branchCode === login.user.branchCode)).toBe(true);
   });
 
   it("serves the dashboard's role screens from local sample data", async () => {

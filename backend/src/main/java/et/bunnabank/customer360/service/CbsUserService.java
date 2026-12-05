@@ -22,8 +22,8 @@ import java.util.Set;
 /**
  * Branch-scoped administration of CBS / ERP staff logins.
  *
- * <p>A branch manager sees and unlocks only staff attached to their own branch.
- * IT administrators and super administrators operate bank-wide.</p>
+ * <p>Branch staff can unlock users attached to their own branch. IT administrators
+ * and super administrators operate bank-wide.</p>
  */
 @Service
 public class CbsUserService {

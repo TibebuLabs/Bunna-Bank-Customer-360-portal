@@ -16,6 +16,7 @@ public enum Role {
             Permission.UNLOCK_APPROVE,
             Permission.UNLOCK_VIEW,
             Permission.CBS_USER_VIEW,
+            Permission.CBS_USER_UNLOCK,
             Permission.CBS_USER_MANAGE,
             Permission.ERP_PASSWORD_RESET,
             Permission.SMS_SEND,
@@ -24,9 +25,7 @@ public enum Role {
             Permission.ALERT_VIEW,
             Permission.ALERT_MANAGE,
             Permission.REPORT_VIEW,
-            Permission.REPORT_EXPORT,
-            Permission.USER_MANAGE,
-            Permission.AUDIT_VIEW
+            Permission.REPORT_EXPORT
     )),
 
     OFFICER("Customer Service Officer", Set.of(
@@ -34,6 +33,8 @@ public enum Role {
             Permission.CUSTOMER_VIEW_SENSITIVE,
             Permission.UNLOCK_REQUEST,
             Permission.UNLOCK_VIEW,
+            Permission.CBS_USER_VIEW,
+            Permission.CBS_USER_UNLOCK,
             Permission.SMS_SEND,
             Permission.SMS_VIEW,
             Permission.ALERT_VIEW,
@@ -44,6 +45,8 @@ public enum Role {
             Permission.CUSTOMER_VIEW,
             Permission.UNLOCK_REQUEST,
             Permission.UNLOCK_VIEW,
+            Permission.CBS_USER_VIEW,
+            Permission.CBS_USER_UNLOCK,
             Permission.SMS_VIEW,
             Permission.ALERT_VIEW,
             Permission.REPORT_VIEW
@@ -64,20 +67,7 @@ public enum Role {
             Permission.AUDIT_VIEW
     )),
 
-    IT_ADMIN("IT Administrator", Set.of(
-            Permission.CUSTOMER_VIEW,
-            Permission.UNLOCK_VIEW,
-            Permission.CBS_USER_VIEW,
-            Permission.CBS_USER_MANAGE,
-            Permission.ERP_PASSWORD_RESET,
-            Permission.REPORT_VIEW,
-            Permission.ALERT_VIEW,
-            Permission.ALERT_MANAGE,
-            Permission.USER_MANAGE,
-            Permission.ROLE_ASSIGN,
-            Permission.AUDIT_VIEW,
-            Permission.SYSTEM_CONFIGURE
-    ));
+    IT_ADMIN("IT Administrator", Set.of(Permission.values()));
 
     private final String label;
     private final Set<Permission> permissions;

@@ -11,6 +11,7 @@ public enum Permission {
     UNLOCK_APPROVE("account:unlock:approve"),
     UNLOCK_VIEW("account:unlock:view"),
     CBS_USER_VIEW("cbs:user:view"),
+    CBS_USER_UNLOCK("cbs:user:unlock"),
     CBS_USER_MANAGE("cbs:user:manage"),
     ERP_PASSWORD_RESET("erp:password:reset"),
     SMS_SEND("sms:send"),

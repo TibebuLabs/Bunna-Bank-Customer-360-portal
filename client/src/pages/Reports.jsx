@@ -54,6 +54,14 @@ function Loading({ label }) {
 // ── main component ────────────────────────────────────────────────────────────
 export default function Reports() {
   const { t } = useLang();
+  const [currentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      return null;
+    }
+  });
+  const isBranchScoped = ["BRANCH_MANAGER", "OFFICER", "TELLER"].includes(currentUser?.role);
   const [activeTab, setActiveTab] = useState("bank");
   const [districtSearch, setDistrictSearch] = useState("");
   const [branchSearch, setBranchSearch] = useState("");
@@ -81,6 +89,7 @@ export default function Reports() {
   const bankMetrics = useMemo(() => metrics(summary || {}), [summary]);
   const districts = summary?.districts || [];
   const branches = summary?.branches || [];
+  const dailyTransactions = summary?.dailyTransactions || [];
 
   const filteredDistricts = useMemo(() => {
     const q = districtSearch.trim().toLowerCase();
@@ -98,7 +107,7 @@ export default function Reports() {
   }, [branches, branchSearch]);
 
   const tabs = [
-    { id: "bank",     label: t.bankLevel,     icon: <HiChartBar className="w-4 h-4" /> },
+    { id: "bank",     label: isBranchScoped ? t.myBranch : t.bankLevel, icon: <HiChartBar className="w-4 h-4" /> },
     { id: "district", label: t.districtLevel, icon: <HiBuildingOffice2 className="w-4 h-4" /> },
     { id: "branch",   label: t.branchLevel,   icon: <HiUsers className="w-4 h-4" /> },
   ];
@@ -148,6 +157,42 @@ export default function Reports() {
           {/* ── BANK LEVEL ── */}
           {activeTab === "bank" && (
             <div className="space-y-5">
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                  <div>
+                    <h2 className="font-semibold text-gray-800">{t.dailyActivity}</h2>
+                    <p className="text-xs text-gray-400 mt-0.5">{t.lastSevenDays}</p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-100">
+                        {[t.dailyDate, t.transactionCount, t.transactionVolume, t.failedCount, t.failedAmount].map(label => (
+                          <th key={label} className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide whitespace-nowrap">{label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dailyTransactions.map(day => (
+                        <tr key={day.date} className="border-t border-gray-50">
+                          <td className="px-4 py-3 font-medium text-gray-700 whitespace-nowrap">{day.date}</td>
+                          <td className="px-4 py-3 font-mono text-gray-700">{day.transactionCount}</td>
+                          <td className="px-4 py-3 font-mono text-gray-700">{money(day.transactionAmount)}</td>
+                          <td className="px-4 py-3 font-mono text-red-600">{day.failedCount}</td>
+                          <td className="px-4 py-3 font-mono text-red-600">{money(day.failedAmount)}</td>
+                        </tr>
+                      ))}
+                      {dailyTransactions.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-8 text-center text-sm text-gray-400">{t.noTransactions}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               {/* Summary counts */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
@@ -196,7 +241,7 @@ export default function Reports() {
                       <HiChartBar className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                      <h2 className="font-bold text-gray-800">{t.allBranches}</h2>
+                      <h2 className="font-bold text-gray-800">{isBranchScoped ? t.myBranch : t.allBranches}</h2>
                       <p className="text-xs text-gray-400">{summary.totalBranches} {t.branches} · {summary.totalDistricts} {t.districts}</p>
                     </div>
                   </div>

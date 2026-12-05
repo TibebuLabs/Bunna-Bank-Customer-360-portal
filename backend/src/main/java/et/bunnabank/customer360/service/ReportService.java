@@ -5,18 +5,23 @@ import et.bunnabank.customer360.domain.AccountStatus;
 import et.bunnabank.customer360.domain.AppUser;
 import et.bunnabank.customer360.domain.Branch;
 import et.bunnabank.customer360.dto.BranchSummaryDto;
+import et.bunnabank.customer360.dto.DailyTransactionSummaryDto;
 import et.bunnabank.customer360.dto.DistrictSummaryDto;
 import et.bunnabank.customer360.dto.ReportSummaryDto;
+import et.bunnabank.customer360.domain.Transaction;
 import et.bunnabank.customer360.exception.ApiException;
 import et.bunnabank.customer360.repository.AccountRepository;
 import et.bunnabank.customer360.repository.AppUserRepository;
 import et.bunnabank.customer360.repository.BranchRepository;
+import et.bunnabank.customer360.repository.TransactionRepository;
 import et.bunnabank.customer360.security.AccessService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -37,17 +42,20 @@ public class ReportService {
     private final BranchRepository branchRepository;
     private final AppUserRepository userRepository;
     private final AccessService accessService;
+    private final TransactionRepository transactionRepository;
 
     public ReportService(
             AccountRepository accountRepository,
             BranchRepository branchRepository,
             AppUserRepository userRepository,
-            AccessService accessService
+            AccessService accessService,
+            TransactionRepository transactionRepository
     ) {
         this.accountRepository = accountRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
         this.accessService = accessService;
+        this.transactionRepository = transactionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -118,6 +126,7 @@ public class ReportService {
         List<DistrictSummaryDto> districts = districtAccumulators.values().stream()
                 .map(DistrictAccumulator::toDto)
                 .toList();
+        List<DailyTransactionSummaryDto> dailyTransactions = dailyTransactions(scopeBranch);
 
         long totalCustomers = accounts.stream()
                 .map(account -> account.getCustomer().getId())
@@ -137,8 +146,62 @@ public class ReportService {
                 countLien(accounts),
                 sumBalances(accounts),
                 districts,
-                branchSummaries
+                branchSummaries,
+                dailyTransactions
         );
+    }
+
+    private List<DailyTransactionSummaryDto> dailyTransactions(String scopeBranch) {
+        LocalDate today = LocalDate.now();
+        LocalDate firstDay = today.minusDays(6);
+        LocalDateTime from = firstDay.atStartOfDay();
+        LocalDateTime to = LocalDateTime.now();
+        List<Transaction> transactions = scopeBranch == null
+                ? transactionRepository.findForReport(from, to)
+                : transactionRepository.findForReportByBranch(from, to, scopeBranch);
+
+        Map<LocalDate, DailyTransactionAccumulator> totals = new HashMap<>();
+        for (Transaction transaction : transactions) {
+            LocalDate date = transaction.getTxnDate().toLocalDate();
+            DailyTransactionAccumulator total = totals.computeIfAbsent(date, ignored -> new DailyTransactionAccumulator());
+            total.add(transaction);
+        }
+
+        List<DailyTransactionSummaryDto> daily = new ArrayList<>(7);
+        for (int day = 0; day < 7; day++) {
+            LocalDate date = firstDay.plusDays(day);
+            DailyTransactionAccumulator total = totals.getOrDefault(date, new DailyTransactionAccumulator());
+            daily.add(new DailyTransactionSummaryDto(
+                    date, total.count, total.amount, total.failedCount, total.failedAmount
+            ));
+        }
+        return daily;
+    }
+
+    private static final class DailyTransactionAccumulator {
+        private long count;
+        private BigDecimal amount = BigDecimal.ZERO;
+        private long failedCount;
+        private BigDecimal failedAmount = BigDecimal.ZERO;
+
+        private void add(Transaction transaction) {
+            BigDecimal transactionAmount = transaction.getAmount() == null
+                    ? BigDecimal.ZERO
+                    : transaction.getAmount();
+            count++;
+            amount = amount.add(transactionAmount);
+            if (isFailure(transaction.getStatus())) {
+                failedCount++;
+                failedAmount = failedAmount.add(transactionAmount);
+            }
+        }
+
+        private static boolean isFailure(String status) {
+            return status != null && switch (status.trim().toUpperCase(java.util.Locale.ROOT)) {
+                case "FAILED", "FAILURE", "DECLINED", "REJECTED", "ERROR", "TIMEOUT" -> true;
+                default -> false;
+            };
+        }
     }
 
     private BranchSummaryDto toBranchSummary(Branch branch, List<Account> branchAccounts) {
