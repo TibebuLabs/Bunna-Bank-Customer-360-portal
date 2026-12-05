@@ -45,14 +45,14 @@ public class CbsUserController {
     }
 
     @PostMapping("/unlock")
-    @PreAuthorize("hasAuthority('cbs:user:unlock')")
+    @PreAuthorize("hasAuthority('cbs:user:manage')")
     public CbsUserDto unlock(@Valid @RequestBody CbsUnlockRequest request,
                              Authentication authentication) {
         return cbsUserService.unlock(authentication.getName(), request.userId(), request.remarks());
     }
 
     @PostMapping("/{id}/unlock")
-    @PreAuthorize("hasAuthority('cbs:user:unlock')")
+    @PreAuthorize("hasAuthority('cbs:user:manage')")
     public CbsUserDto unlockById(@PathVariable Long id,
                                  @RequestBody(required = false) CbsActionRequest request,
                                  Authentication authentication) {
