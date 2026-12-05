@@ -1,6 +1,6 @@
 # Bunna Bank Customer 360 Portal
 
-A demo-ready staff banking portal. The frontend is React + Vite (Tailwind), and the backend is a detailed **Spring Boot 3.5 / Java 21** service with branch-scoped role-based access control, CBS staff unlock and ERP password reset, an account-unlock workflow, full SMS lifecycle management, channel-failure alerting, and an audit trail.
+A demo-ready staff banking portal. The frontend is React + Vite (Tailwind), and the backend is a detailed **Spring Boot 3.5 / Java 25** service with branch-scoped role-based access control, CBS staff unlock and ERP password reset, an account-unlock workflow, full SMS lifecycle management, channel-failure alerting, and an audit trail.
 
 The former Node/Express + Vercel serverless backend has been removed. Everything now runs against the Spring Boot API.
 
@@ -11,7 +11,7 @@ The former Node/Express + Vercel serverless backend has been removed. Everything
 | Layer | Technology |
 | --- | --- |
 | Frontend | React 18, Vite 5, Tailwind CSS, React Router, Axios |
-| Backend | Spring Boot 3.5.6, Java 21 (runs on JDK 21+), Spring Web, Spring Security, Spring Data JPA |
+| Backend | Spring Boot 3.5.6, Java 25 (runs on JDK 25+), Spring Web, Spring Security, Spring Data JPA |
 | Auth | Stateless JWT (HS512), BCrypt password hashing |
 | Demo database | H2 in-memory (`demo` profile, seeded on startup) |
 | Production database | PostgreSQL (`postgres` profile) |
@@ -26,7 +26,7 @@ The former Node/Express + Vercel serverless backend has been removed. Everything
 ```powershell
 cd backend
 
-# Point JAVA_HOME at a JDK 21+ installation (example: Eclipse Adoptium)
+# Point JAVA_HOME at a JDK 25+ installation (example: Eclipse Adoptium)
 $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.5.8-hotspot"
 
 .\mvnw.cmd -DskipTests package

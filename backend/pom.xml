@@ -18,7 +18,7 @@
     <description>Spring Boot backend for the Bunna Bank Customer 360 portal</description>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <jjwt.version>0.12.6</jjwt.version>
     </properties>
 
