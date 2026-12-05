@@ -81,8 +81,8 @@ For exact demo logins, seed records, feature-by-feature steps, expected results,
 
 | Area | What to try |
 | --- | --- |
-| Customer search | Search `Tibebu`, `Tigist`, or `0911234567`. Click an account card to load transactions. |
-| Reports | Live bank / district / branch summaries computed from the seeded portfolio, with balances and status breakdowns. Branch users only see their own branch. |
+| Customer search | Search `Tibebu`, `Tigist`, `0911234567`, or CIF `RC4410155`. Click an account card to load transactions. |
+| Reports | Live account balances and active/inactive/frozen/dormant/closed status counts, plus daily transaction volume and failure counts for the last seven days. Branch users only see their own branch. |
 | Branches | Browse seeded branches. Branch users see only their own branch; only a Super Admin can register a new one. |
 | Unlock CBS Users | As `manager`, unlock `cbs101.teller` or `cbs101.officer` with a User ID and remark, then reset an ERP password from the branch directory. Trying `cbs102.*` is denied. |
 | Customer Accounts | Raise a customer unlock request, confirm the demo OTP, then approve or reject it from a supervisor account. |
@@ -101,11 +101,11 @@ Permissions are defined once in `Role.java` and enforced on the server with Spri
 | Role | Highlights | Scope |
 | --- | --- | --- |
 | `SUPER_ADMIN` | Every permission, including role assignment, branch management and system configuration | Bank-wide |
-| `BRANCH_MANAGER` | Customer view, account unlock approval, CBS user unlock, ERP password reset, SMS send, channel alerts (view + manage), user management (Officer/Teller only), audit | Own branch |
-| `OFFICER` | Customer view, account unlock request, SMS send, channel alert view | Own branch |
-| `TELLER` | Customer view, account unlock request, SMS view, channel alert view | Own branch |
+| `BRANCH_MANAGER` | Customer search, account unlock approval, CBS user unlock, ERP password reset, SMS send, channel alerts (view + manage), reports, IT support | Own branch |
+| `OFFICER` | Customer search by name, phone, CIF or account number; CBS user lookup and unlock; account unlock request; SMS send; channel alert view | Own branch |
+| `TELLER` | Customer search by name, phone, CIF or account number; CBS user lookup and unlock; account unlock request; SMS view; channel alert view | Own branch |
 | `COMPLIANCE` | Customer view, account unlock approval, CBS user view, SMS view, channel alerts (view + manage), audit, report export | Bank-wide |
-| `IT_ADMIN` | User and role management, CBS user unlock, ERP password reset, channel alerts (view + manage), audit, customer view, unlock view | Bank-wide |
+| `IT_ADMIN` | Full system permissions, including customer/account actions, CBS and ERP administration, branch management, reports, audit, user and role management, and system configuration | Bank-wide |
 
 Public registration is restricted to **Officer** or **Teller**; privileged roles require `ROLE_ASSIGN`.
 
@@ -113,8 +113,9 @@ Public registration is restricted to **Officer** or **Teller**; privileged roles
 
 - `AccessService` is the single source of truth. It compares the caller's `branchCode` with the account, branch, user or unlock request being touched.
 - Customer search, transactions, reports, branch directory, unlock requests, and user administration are all filtered on the server.
-- Head-office roles (`SUPER_ADMIN`, `COMPLIANCE`, `IT_ADMIN`) remain bank-wide. A branch role with no branch code is treated as bank-wide for backwards compatibility.
-- A branch manager cannot create, edit, disable or reset a user from another branch, and cannot assign privileged roles.
+- Head-office roles (`SUPER_ADMIN`, `COMPLIANCE`, `IT_ADMIN`) remain bank-wide. A branch role without a branch code is fail-closed and cannot read branch data.
+- Branch managers cannot access user administration or the audit trail; those permissions remain restricted to authorized head-office roles.
+- CBS unlock is available to branch staff only for users in their own branch. Locking users and resetting passwords remain restricted to authorized roles.
 
 ---
 
@@ -220,7 +221,7 @@ Customer and transaction DTOs intentionally use Oracle/Finacle uppercase keys (`
 | --- | --- |
 | `GET` | `/reports/summary` (`report:view`) |
 
-The summary is computed from the live account data and scoped to the caller's branch where applicable. It returns bank totals, a district breakdown, and a per-branch breakdown with balances.
+The summary is computed from live account and transaction data and scoped to the caller's branch where applicable. It returns account status totals, a district breakdown, per-branch balances, and daily transaction count/amount plus failure count/amount for the last seven days.
 
 
 ### Customer account unlock
@@ -238,9 +239,9 @@ The summary is computed from the live account data and scoped to the caller's br
 | --- | --- | --- |
 | `GET` | `/cbs-users?status=&query=` | Branch-scoped CBS directory (`cbs:user:view`) |
 | `GET` | `/cbs-users/stats` | Total / active / locked for the caller's scope |
-| `POST` | `/cbs-users/unlock` | `{ userId, remarks }` (`cbs:user:manage`) |
-| `POST` | `/cbs-users/{id}/unlock` | Unlock from the directory |
-| `POST` | `/cbs-users/{id}/lock` | Lock a CBS user |
+| `POST` | `/cbs-users/unlock` | `{ userId, remarks }` (`cbs:user:unlock`, caller's branch only) |
+| `POST` | `/cbs-users/{id}/unlock` | Unlock from the directory (`cbs:user:unlock`) |
+| `POST` | `/cbs-users/{id}/lock` | Lock a CBS user (`cbs:user:manage`) |
 | `POST` | `/cbs-users/{id}/reset-password` | Returns a one-time temporary ERP password (`erp:password:reset`) |
 
 ### SMS

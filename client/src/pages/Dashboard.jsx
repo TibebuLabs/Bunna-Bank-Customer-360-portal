@@ -179,7 +179,17 @@ export default function Dashboard() {
     { key: "audit", label: t.navAudit || "Audit Trail", icon: HiClipboardDocumentList, perm: "audit:view" },
     { key: "itsupport", label: t.navITSupport, icon: HiCpuChip },
     { key: "networkinfo", label: t.navNetworkInfo, icon: HiWifi },
-  ].filter((item) => can(item.perm));
+  ].filter((item) => {
+    const role = user.role;
+    if (["OFFICER", "TELLER"].includes(role)) {
+      return ["search", "reports", "unlock", "branches"].includes(item.key) && can(item.perm);
+    }
+    if (role === "BRANCH_MANAGER") {
+      return !["users", "audit", "networkinfo"].includes(item.key);
+    }
+    if (["IT_ADMIN", "SUPER_ADMIN"].includes(role)) return true;
+    return can(item.perm);
+  });
 
   return (
     <div className="min-h-screen flex bg-gray-100">

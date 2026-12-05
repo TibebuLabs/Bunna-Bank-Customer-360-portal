@@ -21,23 +21,25 @@ const ROLE_LABELS = {
 const ROLE_PERMISSIONS = {
   SUPER_ADMIN: [
     "customer:view", "customer:view_sensitive", "account:unlock:request", "account:unlock:approve",
-    "account:unlock:view", "cbs:user:view", "cbs:user:manage", "erp:password:reset",
+    "account:unlock:view", "cbs:user:view", "cbs:user:unlock", "cbs:user:manage", "erp:password:reset",
     "sms:send", "sms:approve_bulk", "sms:view", "alert:view", "alert:manage",
     "report:view", "report:export", "user:manage", "role:assign", "audit:view",
     "branch:manage", "system:configure",
   ],
   BRANCH_MANAGER: [
     "customer:view", "customer:view_sensitive", "account:unlock:request", "account:unlock:approve",
-    "account:unlock:view", "cbs:user:view", "cbs:user:manage", "erp:password:reset",
+    "account:unlock:view", "cbs:user:view", "cbs:user:unlock", "cbs:user:manage", "erp:password:reset",
     "sms:send", "sms:approve_bulk", "sms:view", "alert:view", "alert:manage",
-    "report:view", "report:export", "user:manage", "audit:view",
+    "report:view", "report:export",
   ],
   OFFICER: [
     "customer:view", "customer:view_sensitive", "account:unlock:request", "account:unlock:view",
+    "cbs:user:view", "cbs:user:unlock",
     "sms:send", "sms:view", "alert:view", "report:view",
   ],
   TELLER: [
     "customer:view", "account:unlock:request", "account:unlock:view",
+    "cbs:user:view", "cbs:user:unlock",
     "sms:view", "alert:view", "report:view",
   ],
   COMPLIANCE: [
@@ -46,9 +48,11 @@ const ROLE_PERMISSIONS = {
     "report:view", "report:export", "audit:view",
   ],
   IT_ADMIN: [
-    "customer:view", "account:unlock:view", "cbs:user:view", "cbs:user:manage",
-    "erp:password:reset", "report:view", "alert:view", "alert:manage",
-    "user:manage", "role:assign", "audit:view", "system:configure",
+    "customer:view", "customer:view_sensitive", "account:unlock:request", "account:unlock:approve",
+    "account:unlock:view", "cbs:user:view", "cbs:user:unlock", "cbs:user:manage",
+    "erp:password:reset", "sms:send", "sms:approve_bulk", "sms:view",
+    "alert:view", "alert:manage", "report:view", "report:export",
+    "user:manage", "role:assign", "audit:view", "branch:manage", "system:configure",
   ],
 };
 const PASSWORDS = {
@@ -202,6 +206,7 @@ async function loadMockData() {
       auditLogs: mockData.users.slice(0, 6).map((user, index) => ({
         id: index + 1,
         actorUsername: user.username,
+        branchCode: user.branchCode,
         action: "LOGIN",
         entityType: "User",
         entityId: String(user.id),
@@ -307,6 +312,7 @@ function reportSummary() {
     totalDistricts: districtNames.length,
     branches: branchRows,
     districts,
+    dailyTransactions: [],
   };
 }
 
