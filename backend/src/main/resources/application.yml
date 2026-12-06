@@ -1,8 +1,6 @@
 spring:
   application:
     name: bunna-customer-360-api
-  profiles:
-    default: demo
   jackson:
     default-property-inclusion: non_null
     serialization:
@@ -23,28 +21,27 @@ server:
 
 app:
   jwt:
-    # MUST be overridden with a strong random value in production.
-    secret: ${JWT_SECRET:bunna-bank-demo-secret-key-change-me-in-production-0123456789abcdef}
+    secret: ${JWT_SECRET}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
   demo:
-    enabled: ${DEMO_MODE:true}
+    enabled: ${DEMO_MODE:false}
   seed:
-    enabled: ${SEED_DATA:true}
+    enabled: ${SEED_DATA:false}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
   sms:
     default-cost-per-segment: ${SMS_COST:0.35}
-    inbound-token: ${SMS_INBOUND_TOKEN:demo-inbound-token}
-    callback-token: ${SMS_CALLBACK_TOKEN:demo-callback-token}
-    provider: ${SMS_PROVIDER:DEMO}
+    inbound-token: ${SMS_INBOUND_TOKEN}
+    callback-token: ${SMS_CALLBACK_TOKEN}
+    provider: ${SMS_PROVIDER}
     max-attempts: ${SMS_MAX_ATTEMPTS:3}
     retry-delay-minutes: ${SMS_RETRY_DELAY_MINUTES:2}
-    auto-deliver: ${SMS_AUTO_DELIVER:true}
+    auto-deliver: ${SMS_AUTO_DELIVER:false}
     dispatch-interval-ms: ${SMS_DISPATCH_INTERVAL_MS:30000}
     dispatch-initial-delay-ms: ${SMS_DISPATCH_INITIAL_DELAY_MS:15000}
   alerts:
-    webhook-token: ${ALERT_WEBHOOK_TOKEN:demo-channel-token}
-    operations-phone: ${ALERT_OPERATIONS_PHONE:0911000001}
+    webhook-token: ${ALERT_WEBHOOK_TOKEN}
+    operations-phone: ${ALERT_OPERATIONS_PHONE}
     monitor-enabled: ${ALERT_MONITOR_ENABLED:true}
     monitor-lookback-hours: ${ALERT_MONITOR_LOOKBACK_HOURS:720}
     monitor-interval-ms: ${ALERT_MONITOR_INTERVAL_MS:60000}

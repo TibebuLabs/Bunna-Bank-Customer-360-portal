@@ -17,7 +17,17 @@ spring:
         web-allow-others: false
 
 app:
+  jwt:
+    secret: ${JWT_SECRET:bunna-bank-demo-only-secret-key-0123456789abcdef}
   demo:
-    enabled: true
+    enabled: ${DEMO_MODE:true}
   seed:
-    enabled: true
+    enabled: ${SEED_DATA:true}
+  sms:
+    inbound-token: ${SMS_INBOUND_TOKEN:demo-inbound-token}
+    callback-token: ${SMS_CALLBACK_TOKEN:demo-callback-token}
+    provider: ${SMS_PROVIDER:DEMO}
+    auto-deliver: ${SMS_AUTO_DELIVER:true}
+  alerts:
+    webhook-token: ${ALERT_WEBHOOK_TOKEN:demo-channel-token}
+    operations-phone: ${ALERT_OPERATIONS_PHONE:0911000001}

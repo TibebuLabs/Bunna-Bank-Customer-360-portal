@@ -81,6 +81,7 @@ function money(value) {
 export default function Sms() {
   const user = readUser();
   const canSend = can(user, "sms:send");
+  const canManageTemplates = can(user, "sms:template:manage");
 
   const [tab, setTab] = useState("messages");
   const [messages, setMessages] = useState([]);
@@ -179,7 +180,7 @@ export default function Sms() {
         subtitle="Send, schedule and track customer SMS across its full delivery lifecycle, with templates, retries and opt-outs."
       >
         <RefreshButton onClick={load} loading={loading} />
-        {canSend && (
+        {canManageTemplates && (
           <button onClick={() => setShowTemplateModal(true)}
             className="flex items-center gap-2 bg-white border border-gray-200 hover:border-amber-300 text-gray-600 hover:text-[#3d1209] text-sm font-medium px-3.5 py-2 rounded-xl transition-colors">
             <HiPlus className="w-4 h-4" /> Template
@@ -237,7 +238,7 @@ export default function Sms() {
         <SendForm templates={templates} onSent={onSent} onError={setError} />
       )}
 
-      {showTemplateModal && (
+      {showTemplateModal && canManageTemplates && (
         <CreateTemplateModal onClose={() => setShowTemplateModal(false)}
           onCreated={(code) => {
             setShowTemplateModal(false);

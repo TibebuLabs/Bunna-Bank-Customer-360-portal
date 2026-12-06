@@ -73,6 +73,7 @@ public enum Role {
             Permission.REPORT_VIEW,
             Permission.ALERT_VIEW,
             Permission.ALERT_MANAGE,
+            Permission.ALERT_RULE_MANAGE,
             Permission.USER_MANAGE,
             Permission.ROLE_ASSIGN,
             Permission.AUDIT_VIEW,

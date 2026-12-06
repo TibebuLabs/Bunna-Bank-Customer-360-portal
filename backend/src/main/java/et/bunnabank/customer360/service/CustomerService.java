@@ -57,7 +57,8 @@ public class CustomerService {
         }
 
         AppUser user = requireUser(username);
-        List<Customer> customers = customerRepository.search(q, PageRequest.of(0, 50));
+        List<Customer> customers = customerRepository.search(
+                q, accessService.scopeBranch(user), PageRequest.of(0, 50));
         List<CustomerAccountDto> results = new ArrayList<>();
 
         for (Customer customer : customers) {

@@ -14,6 +14,9 @@ public class AuditLog extends BaseEntity {
     @Column(name = "actor_username", length = 60)
     private String actorUsername;
 
+    @Column(name = "branch_code", length = 20)
+    private String branchCode;
+
     @Column(nullable = false, length = 80)
     private String action;
 
@@ -46,6 +49,14 @@ public class AuditLog extends BaseEntity {
 
     public void setActorUsername(String actorUsername) {
         this.actorUsername = actorUsername;
+    }
+
+    public String getBranchCode() {
+        return branchCode;
+    }
+
+    public void setBranchCode(String branchCode) {
+        this.branchCode = branchCode;
     }
 
     public String getAction() {
