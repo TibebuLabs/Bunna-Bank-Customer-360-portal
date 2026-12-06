@@ -53,21 +53,23 @@ public class ChannelAlertController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
-            @RequestParam(defaultValue = "100") int limit
+            @RequestParam(defaultValue = "100") int limit,
+            Authentication authentication
     ) {
-        return alertService.alerts(status, severity, channel, eventType, q, from, to, limit);
+        return alertService.alerts(status, severity, channel, eventType, q, from, to, limit,
+                authentication.getName());
     }
 
     @GetMapping("/stats")
     @PreAuthorize("hasAuthority('alert:view')")
-    public AlertStatsDto stats() {
-        return alertService.stats();
+    public AlertStatsDto stats(Authentication authentication) {
+        return alertService.stats(authentication.getName());
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('alert:view')")
-    public AlertRecordDto alert(@PathVariable Long id) {
-        return alertService.alert(id);
+    public AlertRecordDto alert(@PathVariable Long id, Authentication authentication) {
+        return alertService.alert(id, authentication.getName());
     }
 
     @PostMapping("/{id}/acknowledge")
@@ -114,20 +116,20 @@ public class ChannelAlertController {
     }
 
     @PostMapping("/rules")
-    @PreAuthorize("hasAuthority('alert:manage')")
+    @PreAuthorize("hasAuthority('alert:rule:manage')")
     public AlertRuleDto createRule(@Valid @RequestBody AlertRuleRequest request, Authentication authentication) {
         return alertService.createRule(request, authentication.getName());
     }
 
     @PutMapping("/rules/{id}")
-    @PreAuthorize("hasAuthority('alert:manage')")
+    @PreAuthorize("hasAuthority('alert:rule:manage')")
     public AlertRuleDto updateRule(@PathVariable Long id, @Valid @RequestBody AlertRuleRequest request,
                                    Authentication authentication) {
         return alertService.updateRule(id, request, authentication.getName());
     }
 
     @PatchMapping("/rules/{id}/toggle")
-    @PreAuthorize("hasAuthority('alert:manage')")
+    @PreAuthorize("hasAuthority('alert:rule:manage')")
     public AlertRuleDto toggleRule(@PathVariable Long id, @RequestParam boolean active,
                                    Authentication authentication) {
         return alertService.toggleRule(id, active, authentication.getName());
@@ -146,9 +148,10 @@ public class ChannelAlertController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
-            @RequestParam(defaultValue = "100") int limit
+            @RequestParam(defaultValue = "100") int limit,
+            Authentication authentication
     ) {
-        return alertService.events(channel, eventType, status, q, from, to, limit);
+        return alertService.events(channel, eventType, status, q, from, to, limit, authentication.getName());
     }
 
     /**

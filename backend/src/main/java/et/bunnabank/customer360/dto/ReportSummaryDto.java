@@ -16,7 +16,6 @@ public record ReportSummaryDto(
         long lien,
         BigDecimal totalBalance,
         List<DistrictSummaryDto> districts,
-        List<BranchSummaryDto> branches,
-        List<DailyTransactionSummaryDto> dailyTransactions
+        List<BranchSummaryDto> branches
 ) {
 }

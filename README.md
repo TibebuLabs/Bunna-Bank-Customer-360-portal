@@ -81,8 +81,8 @@ For exact demo logins, seed records, feature-by-feature steps, expected results,
 
 | Area | What to try |
 | --- | --- |
-| Customer search | Search `Tibebu`, `Tigist`, `0911234567`, or CIF `RC4410155`. Click an account card to load transactions. |
-| Reports | Live account balances and active/inactive/frozen/dormant/closed status counts, plus daily transaction volume and failure counts for the last seven days. Branch users only see their own branch. |
+| Customer search | Search `Tibebu`, `Tigist`, or `0911234567`. Click an account card to load transactions. |
+| Reports | Live bank / district / branch summaries computed from the seeded portfolio, with balances and status breakdowns. Branch users only see their own branch. |
 | Branches | Browse seeded branches. Branch users see only their own branch; only a Super Admin can register a new one. |
 | Unlock CBS Users | As `manager`, unlock `cbs101.teller` or `cbs101.officer` with a User ID and remark, then reset an ERP password from the branch directory. Trying `cbs102.*` is denied. |
 | Customer Accounts | Raise a customer unlock request, confirm the demo OTP, then approve or reject it from a supervisor account. |
@@ -101,21 +101,21 @@ Permissions are defined once in `Role.java` and enforced on the server with Spri
 | Role | Highlights | Scope |
 | --- | --- | --- |
 | `SUPER_ADMIN` | Every permission, including role assignment, branch management and system configuration | Bank-wide |
-| `BRANCH_MANAGER` | Customer search, account unlock approval, CBS user unlock, ERP password reset, SMS send, channel alerts (view + manage), reports, IT support | Own branch |
-| `OFFICER` | Customer search by name, phone, CIF or account number; CBS user lookup and unlock; account unlock request; SMS send; channel alert view | Own branch |
-| `TELLER` | Customer search by name, phone, CIF or account number; CBS user lookup and unlock; account unlock request; SMS view; channel alert view | Own branch |
+| `BRANCH_MANAGER` | Customer view, account unlock approval, CBS user unlock, ERP password reset, SMS send, channel alerts (view + manage), user management (Officer/Teller only), audit | Own branch |
+| `OFFICER` | Customer view, account unlock request, SMS send, channel alert view | Own branch |
+| `TELLER` | Customer view, account unlock request, SMS view, channel alert view | Own branch |
 | `COMPLIANCE` | Customer view, account unlock approval, CBS user view, SMS view, channel alerts (view + manage), audit, report export | Bank-wide |
-| `IT_ADMIN` | Full system permissions, including customer/account actions, CBS and ERP administration, branch management, reports, audit, user and role management, and system configuration | Bank-wide |
+| `IT_ADMIN` | User and role management, CBS user unlock, ERP password reset, channel alerts (view + manage), audit, customer view, unlock view | Bank-wide |
 
 Public registration is restricted to **Officer** or **Teller**; privileged roles require `ROLE_ASSIGN`.
 
 ### Branch scoping
 
 - `AccessService` is the single source of truth. It compares the caller's `branchCode` with the account, branch, user or unlock request being touched.
-- Customer search, transactions, reports, branch directory, unlock requests, and user administration are all filtered on the server.
-- Head-office roles (`SUPER_ADMIN`, `COMPLIANCE`, `IT_ADMIN`) remain bank-wide. A branch role without a branch code is fail-closed and cannot read branch data.
-- Branch managers cannot access user administration or the audit trail; those permissions remain restricted to authorized head-office roles.
-- CBS unlock is available to branch staff only for users in their own branch. Locking users and resetting passwords remain restricted to authorized roles.
+- Customer search applies branch scope before its 50-customer result limit. Transactions, reports, branch directory, unlock requests, user administration, SMS records, channel alerts/events, and audit history are also scoped on the server.
+- Head-office roles (`SUPER_ADMIN`, `COMPLIANCE`, `IT_ADMIN`) remain bank-wide. A branch role with no branch code fails closed and cannot access branch data.
+- Branch staff can send SMS only to customers who have an account at their branch. SMS templates and global alert-rule changes are restricted to designated head-office roles.
+- A branch manager cannot create, edit, disable or reset a user from another branch, and cannot assign privileged roles.
 
 ---
 
@@ -148,7 +148,7 @@ The SMS subsystem covers the whole message lifecycle, not just a send button.
 
 **Sending**
 - Templates support English and Amharic bodies and are seeded with transaction, OTP, unlock, branch-notice, failed-transaction and fraud examples.
-- `POST /api/sms/send` sends one message; `POST /api/sms/bulk` accepts up to 1,000 recipients, de-duplicates phones, validates them, and skips opted-out recipients.
+- `POST /api/sms/send` sends one message; `POST /api/sms/bulk` accepts up to 1,000 recipients, de-duplicates phones, validates them, and skips opted-out recipients. Branch staff may only message phone numbers linked to customers in their branch; message history and opt-out views are similarly scoped.
 - Each message stores segments (160 chars each), estimated cost, priority (LOW/NORMAL/HIGH/CRITICAL), category, language, and optional related entity.
 - Supplying `scheduledAt` in the future stores the message as `SCHEDULED`; the scheduler dispatches it when due.
 
@@ -162,6 +162,8 @@ The SMS subsystem covers the whole message lifecycle, not just a send button.
 - `GET /api/sms/analytics` returns status/category/failure breakdowns, 7-day volume, provider performance, delivery rate, and estimated spend.
 - `POST /api/sms/inbound` is the gateway webhook for customer replies (token `X-Inbound-Token`). It handles `BAL` (masked balances), `STOP` (opt out), `START`/`UNSTOP` (opt in), and `HELP`.
 - Opted-out phones are blocked from alert, transaction and marketing SMS but still receive OTP and service replies. Staff can re-enable a number from the console.
+
+> **Production boundary:** the current SMS dispatcher is a demo simulator, not a connection to a real SMS gateway. Do not treat `SENT`/`DELIVERED` in this demo as proof of provider delivery. A bank-approved provider adapter, credentials, delivery callback contract, and operational controls are required before production SMS.
 
 ---
 
@@ -221,7 +223,7 @@ Customer and transaction DTOs intentionally use Oracle/Finacle uppercase keys (`
 | --- | --- |
 | `GET` | `/reports/summary` (`report:view`) |
 
-The summary is computed from live account and transaction data and scoped to the caller's branch where applicable. It returns account status totals, a district breakdown, per-branch balances, and daily transaction count/amount plus failure count/amount for the last seven days.
+The summary is computed from the live account data and scoped to the caller's branch where applicable. It returns bank totals, a district breakdown, and a per-branch breakdown with balances.
 
 
 ### Customer account unlock
@@ -239,16 +241,16 @@ The summary is computed from live account and transaction data and scoped to the
 | --- | --- | --- |
 | `GET` | `/cbs-users?status=&query=` | Branch-scoped CBS directory (`cbs:user:view`) |
 | `GET` | `/cbs-users/stats` | Total / active / locked for the caller's scope |
-| `POST` | `/cbs-users/unlock` | `{ userId, remarks }` (`cbs:user:unlock`, caller's branch only) |
-| `POST` | `/cbs-users/{id}/unlock` | Unlock from the directory (`cbs:user:unlock`) |
-| `POST` | `/cbs-users/{id}/lock` | Lock a CBS user (`cbs:user:manage`) |
+| `POST` | `/cbs-users/unlock` | `{ userId, remarks }` (`cbs:user:manage`) |
+| `POST` | `/cbs-users/{id}/unlock` | Unlock from the directory |
+| `POST` | `/cbs-users/{id}/lock` | Lock a CBS user |
 | `POST` | `/cbs-users/{id}/reset-password` | Returns a one-time temporary ERP password (`erp:password:reset`) |
 
 ### SMS
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/sms/templates` | `sms:view` |
-| `POST` | `/sms/templates` | `sms:send` |
+| `POST` | `/sms/templates` | `sms:template:manage` |
 | `GET` | `/sms/messages?status=&category=&q=&from=&to=&limit=` | Filtered message log |
 | `GET` | `/sms/messages/{id}` | Message + lifecycle timeline |
 | `GET` | `/sms/messages/phone/{phone}` | Recent messages for a phone |
@@ -275,9 +277,9 @@ The summary is computed from live account and transaction data and scoped to the
 | `POST` | `/alerts/{id}/notify?customer=&operations=` | Resend notifications |
 | `GET` | `/alerts/events?...` | Raw channel event log |
 | `GET` | `/alerts/rules` | Rules in priority order |
-| `POST` | `/alerts/rules` | Create rule |
-| `PUT` | `/alerts/rules/{id}` | Update rule |
-| `PATCH` | `/alerts/rules/{id}/toggle?active=` | Enable/disable |
+| `POST` | `/alerts/rules` | `alert:rule:manage`; global configuration |
+| `PUT` | `/alerts/rules/{id}` | `alert:rule:manage`; global configuration |
+| `PATCH` | `/alerts/rules/{id}/toggle?active=` | `alert:rule:manage`; global configuration |
 | `POST` | `/alerts/ingest` | Staff simulation (`alert:manage`) |
 | `POST` | `/alerts/webhook/channel` | Channel webhook (`X-Channel-Token`) |
 
@@ -297,25 +299,25 @@ Webhook tokens in demo mode: SMS callback `demo-callback-token`, inbound `demo-i
 
 ## Configuration
 
-`application.yml` defaults are overridable with environment variables:
+The application has no implicit active profile. Use `SPRING_PROFILES_ACTIVE=demo` for the local seeded demo. The base configuration fails closed when secrets or a production database password are missing.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SERVER_PORT` | `8080` | API port |
-| `JWT_SECRET` | demo value | **Override in production** |
+| `JWT_SECRET` | Required outside the demo profile | Signing key; keep in a secret manager |
 | `JWT_EXPIRATION_MINUTES` | `480` | Token lifetime |
-| `DEMO_MODE` | `true` | Enables demo-login and demo OTP echo |
-| `SEED_DATA` | `true` | Seeds demo users/customers/etc. |
+| `DEMO_MODE` | `false` | Enables demo-login and demo OTP echo |
+| `SEED_DATA` | `false` | Seeds demo users/customers/etc. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Allowed browser origins |
 | `SMS_COST` | `0.35` | Cost per SMS segment |
-| `SMS_INBOUND_TOKEN` | `demo-inbound-token` | Inbound webhook token |
-| `SMS_CALLBACK_TOKEN` | `demo-callback-token` | Delivery-receipt webhook token |
-| `SMS_PROVIDER` | `DEMO` | Provider name stored on messages |
+| `SMS_INBOUND_TOKEN` | Required | Inbound webhook token |
+| `SMS_CALLBACK_TOKEN` | Required | Delivery-receipt webhook token |
+| `SMS_PROVIDER` | Required | Provider label; a real gateway adapter is not yet implemented |
 | `SMS_MAX_ATTEMPTS` | `3` | Automatic retry limit |
 | `SMS_RETRY_DELAY_MINUTES` | `2` | Delay between retries |
-| `SMS_AUTO_DELIVER` | `true` | Demo provider confirms delivery instantly |
+| `SMS_AUTO_DELIVER` | `false` | Demo profile only; never use simulated receipts in production |
 | `SMS_DISPATCH_INTERVAL_MS` | `30000` | Scheduler dispatch interval |
-| `ALERT_WEBHOOK_TOKEN` | `demo-channel-token` | Channel alert webhook token |
+| `ALERT_WEBHOOK_TOKEN` | Required | Channel alert webhook token |
 | `ALERT_OPERATIONS_PHONE` | `0911000001` | Default operations alert recipient |
 | `ALERT_MONITOR_ENABLED` | `true` | Convert failed transactions to alerts |
 | `ALERT_MONITOR_INTERVAL_MS` | `60000` | Failure monitor interval |
@@ -324,16 +326,21 @@ Webhook tokens in demo mode: SMS callback `demo-callback-token`, inbound `demo-i
 
 ```bash
 SPRING_PROFILES_ACTIVE=postgres \
+JWT_SECRET=<strong-random-secret-from-secret-manager> \
 DATABASE_URL=jdbc:postgresql://localhost:5432/bunna_bank \
 DB_USER=postgres \
-DB_PASSWORD=postgres \
-DDL_AUTO=update \
+DB_PASSWORD=<secret-from-secret-manager> \
+SMS_INBOUND_TOKEN=<secret> \
+SMS_CALLBACK_TOKEN=<secret> \
+SMS_PROVIDER=<approved-provider> \
+ALERT_WEBHOOK_TOKEN=<secret> \
+DDL_AUTO=validate \
 DEMO_MODE=false \
 SEED_DATA=false \
 java -jar target/customer360-api-1.0.0.jar
 ```
 
-By default the `postgres` profile does **not** seed demo data and disables demo login.
+Apply [V1__branch_scope.sql](backend/src/main/resources/db/manual/V1__branch_scope.sql) through the bank's approved database-change process before starting the PostgreSQL profile. `DDL_AUTO=validate` prevents Hibernate from silently modifying production schema.
 
 ### H2 console (demo)
 

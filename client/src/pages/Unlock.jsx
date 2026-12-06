@@ -69,7 +69,7 @@ export default function Unlock() {
         title="Unlock CBS Users"
         subtitle={
           canCbs
-            ? "View and unlock CBS staff logins within your branch. Password resets are restricted to authorized roles."
+            ? "Unlock staff CBS logins and reset ERP passwords within your branch."
             : "Verify a customer and raise an account unlock request for supervisor approval."
         }
       />
@@ -118,7 +118,7 @@ function TabButton({ active, onClick, icon: Icon, children }) {
 }
 
 function CbsUsersPanel({ currentUser }) {
-  const canUnlock = can(currentUser, "cbs:user:unlock");
+  const canUnlock = can(currentUser, "cbs:user:manage");
   const canReset = can(currentUser, "erp:password:reset");
 
   const [users, setUsers] = useState([]);

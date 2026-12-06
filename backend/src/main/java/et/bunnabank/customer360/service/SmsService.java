@@ -1,6 +1,7 @@
 package et.bunnabank.customer360.service;
 
 import et.bunnabank.customer360.domain.Account;
+import et.bunnabank.customer360.domain.AppUser;
 import et.bunnabank.customer360.domain.Customer;
 import et.bunnabank.customer360.domain.SmsCategory;
 import et.bunnabank.customer360.domain.SmsEvent;
@@ -10,6 +11,7 @@ import et.bunnabank.customer360.domain.SmsOptOut;
 import et.bunnabank.customer360.domain.SmsPriority;
 import et.bunnabank.customer360.domain.SmsStatus;
 import et.bunnabank.customer360.domain.SmsTemplate;
+import et.bunnabank.customer360.domain.Role;
 import et.bunnabank.customer360.dto.BulkSmsRequest;
 import et.bunnabank.customer360.dto.BulkSmsResponse;
 import et.bunnabank.customer360.dto.CreateSmsTemplateRequest;
@@ -28,10 +30,12 @@ import et.bunnabank.customer360.dto.SmsStatsDto;
 import et.bunnabank.customer360.dto.SmsTemplateDto;
 import et.bunnabank.customer360.exception.ApiException;
 import et.bunnabank.customer360.repository.CustomerRepository;
+import et.bunnabank.customer360.repository.AppUserRepository;
 import et.bunnabank.customer360.repository.SmsEventRepository;
 import et.bunnabank.customer360.repository.SmsMessageRepository;
 import et.bunnabank.customer360.repository.SmsOptOutRepository;
 import et.bunnabank.customer360.repository.SmsTemplateRepository;
+import et.bunnabank.customer360.security.AccessService;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
@@ -67,6 +71,8 @@ public class SmsService {
     private final SmsEventRepository eventRepository;
     private final SmsOptOutRepository optOutRepository;
     private final CustomerRepository customerRepository;
+    private final AppUserRepository userRepository;
+    private final AccessService accessService;
     private final AuditService auditService;
 
     private final BigDecimal costPerSegment;
@@ -83,10 +89,12 @@ public class SmsService {
             SmsEventRepository eventRepository,
             SmsOptOutRepository optOutRepository,
             CustomerRepository customerRepository,
+            AppUserRepository userRepository,
+            AccessService accessService,
             AuditService auditService,
             @Value("${app.sms.default-cost-per-segment:0.35}") BigDecimal costPerSegment,
-            @Value("${app.sms.inbound-token:demo-inbound-token}") String inboundToken,
-            @Value("${app.sms.callback-token:demo-callback-token}") String callbackToken,
+            @Value("${app.sms.inbound-token}") String inboundToken,
+            @Value("${app.sms.callback-token}") String callbackToken,
             @Value("${app.sms.provider:DEMO}") String providerName,
             @Value("${app.sms.max-attempts:3}") int maxAttempts,
             @Value("${app.sms.retry-delay-minutes:2}") int retryDelayMinutes,
@@ -97,6 +105,8 @@ public class SmsService {
         this.eventRepository = eventRepository;
         this.optOutRepository = optOutRepository;
         this.customerRepository = customerRepository;
+        this.userRepository = userRepository;
+        this.accessService = accessService;
         this.auditService = auditService;
         this.costPerSegment = costPerSegment;
         this.inboundToken = inboundToken;
@@ -118,6 +128,7 @@ public class SmsService {
 
     @Transactional
     public SmsTemplateDto createTemplate(CreateSmsTemplateRequest request, String actor) {
+        requireBankWide(actor);
         if (templateRepository.findByCode(request.code().trim().toUpperCase(Locale.ROOT)).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "A template with this code already exists");
         }
@@ -143,9 +154,11 @@ public class SmsService {
         if (!isValidPhone(phone)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Recipient phone number is invalid");
         }
+        String branchCode = branchScope(username);
+        assertRecipientInScope(phone, branchCode);
         SmsMessage message = createMessage(username, phone, request.templateCode(), request.message(),
                 request.category(), request.priority(), request.scheduledAt(), request.language(),
-                request.relatedType(), request.relatedId(), null, true);
+                request.relatedType(), request.relatedId(), null, true, branchCode, false);
         auditService.log(username, message.getStatus() == SmsStatus.SCHEDULED ? "SMS_SCHEDULE" : "SMS_SEND",
                 "SmsMessage", String.valueOf(message.getId()), message.getToPhone());
         return toDto(message);
@@ -159,7 +172,7 @@ public class SmsService {
     @Transactional
     public SmsMessageDto sendSystem(String templateCode, String fallbackBody, String phone,
                                     Map<String, String> variables, SmsCategory category,
-                                    String relatedType, String relatedId, String actor,
+                                    String relatedType, String relatedId, String branchCode, String actor,
                                     SmsPriority priority, boolean respectOptOut) {
         String normalized = normalizePhone(phone);
         if (!isValidPhone(normalized)) return null;
@@ -176,12 +189,13 @@ public class SmsService {
         if (body == null || body.isBlank()) return null;
 
         SmsMessage message = createMessage(actor, normalized, code, body, category.name(), priority.name(),
-                null, "EN", relatedType, relatedId, null, respectOptOut);
+                null, "EN", relatedType, relatedId, null, respectOptOut, branchCode, true);
         return toDto(message);
     }
 
     @Transactional
     public BulkSmsResponse sendBulk(String username, BulkSmsRequest request) {
+        String branchCode = branchScope(username);
         String batchId = "BULK-" + System.currentTimeMillis();
         Set<String> uniquePhones = new LinkedHashSet<>();
         int invalid = 0;
@@ -202,6 +216,10 @@ public class SmsService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Message body or a template is required");
         }
 
+        for (String phone : uniquePhones) {
+            assertRecipientInScope(phone, branchCode);
+        }
+
         int queued = 0;
         int scheduled = 0;
         int skipped = 0;
@@ -215,7 +233,7 @@ public class SmsService {
             }
             SmsMessage message = createMessage(username, phone, request.templateCode(), request.message(),
                     request.category(), request.priority(), request.scheduledAt(), request.language(),
-                    request.relatedType(), request.relatedId(), batchId, false);
+                    request.relatedType(), request.relatedId(), batchId, false, branchCode, false);
             if (message.getStatus() == SmsStatus.SCHEDULED) {
                 scheduled++;
             } else {
@@ -233,7 +251,7 @@ public class SmsService {
     private SmsMessage createMessage(String actor, String phone, String templateCode, String message,
                                      String category, String priority, LocalDateTime scheduledAt,
                                      String language, String relatedType, String relatedId,
-                                     String batchId, boolean respectOptOut) {
+                                     String batchId, boolean respectOptOut, String branchCode, boolean allowOtp) {
         String code = trimToNull(templateCode);
         String body = message;
         SmsCategory resolvedCategory = parseCategory(category);
@@ -248,6 +266,10 @@ public class SmsService {
                 body = "AM".equals(lang) && template.getBodyAm() != null ? template.getBodyAm() : template.getBodyEn();
             }
             if (category == null || category.isBlank()) resolvedCategory = template.getCategory();
+        }
+
+        if (!allowOtp && resolvedCategory == SmsCategory.OTP) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "OTP messages can only be sent by an authentication workflow");
         }
 
         if (body == null || body.isBlank()) {
@@ -269,7 +291,9 @@ public class SmsService {
         entity.setLanguage(lang);
         entity.setMaxAttempts(maxAttempts);
         entity.setBatchId(trimToNull(batchId));
-        entity.setCustomerNo(customerRepository.findByPhoneNo(phone).map(Customer::getCustomerNo).orElse(null));
+        Optional<Customer> recipient = customerRepository.findByPhoneNo(phone);
+        entity.setCustomerNo(recipient.map(Customer::getCustomerNo).orElse(null));
+        entity.setBranchCode(branchCode != null ? branchCode : recipient.map(this::uniqueCustomerBranch).orElse(null));
 
         boolean blocked = respectOptOut && isOptedOut(phone)
                 && resolvedCategory != SmsCategory.OTP && resolvedCategory != SmsCategory.SERVICE;
@@ -339,7 +363,7 @@ public class SmsService {
 
     @Transactional
     public SmsMessageDto retry(Long id, String actor) {
-        SmsMessage message = findMessage(id);
+        SmsMessage message = findMessage(id, branchScope(actor));
         if (message.getStatus() == SmsStatus.DELIVERED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Delivered messages cannot be retried");
         }
@@ -360,7 +384,7 @@ public class SmsService {
 
     @Transactional
     public SmsMessageDto cancel(Long id, String actor) {
-        SmsMessage message = findMessage(id);
+        SmsMessage message = findMessage(id, branchScope(actor));
         if (message.getStatus() == SmsStatus.DELIVERED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Delivered messages cannot be cancelled");
         }
@@ -415,7 +439,8 @@ public class SmsService {
             message.setProviderStatus(status);
         }
         messageRepository.save(message);
-        auditService.log("sms-gateway", "SMS_CALLBACK", "SmsMessage", String.valueOf(message.getId()), status);
+        auditService.log("sms-gateway", "SMS_CALLBACK", "SmsMessage", String.valueOf(message.getId()), status,
+                message.getBranchCode());
         return toDto(message);
     }
 
@@ -436,49 +461,57 @@ public class SmsService {
 
     @Transactional(readOnly = true)
     public List<SmsMessageDto> messages(String status, String category, String q,
-                                        LocalDateTime from, LocalDateTime to, int limit) {
-        Specification<SmsMessage> spec = specification(status, category, q, from, to);
+                                        LocalDateTime from, LocalDateTime to, int limit, String username) {
+        Specification<SmsMessage> spec = specification(status, category, q, from, to, branchScope(username));
         int size = limit <= 0 ? 100 : Math.min(limit, 500);
         return messageRepository.findAll(spec, PageRequest.of(0, size, Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent().stream().map(this::toDto).toList();
     }
 
     @Transactional(readOnly = true)
-    public List<SmsMessageDto> messagesForPhone(String phone) {
-        return messageRepository.findTop50ByToPhoneOrderByCreatedAtDesc(normalizePhone(phone))
+    public List<SmsMessageDto> messagesForPhone(String phone, String username) {
+        String branchCode = branchScope(username);
+        List<SmsMessage> messages = branchCode == null
+                ? messageRepository.findTop50ByToPhoneOrderByCreatedAtDesc(normalizePhone(phone))
+                : messageRepository.findTop50ByToPhoneAndBranchCodeOrderByCreatedAtDesc(
+                        normalizePhone(phone), branchCode);
+        return messages
                 .stream().map(this::toDto).toList();
     }
 
     @Transactional(readOnly = true)
-    public SmsDetailDto messageDetail(Long id) {
-        SmsMessage message = findMessage(id);
+    public SmsDetailDto messageDetail(Long id, String username) {
+        SmsMessage message = findMessage(id, branchScope(username));
         List<SmsEventDto> events = eventRepository.findByMessageIdOrderByOccurredAtAscIdAsc(id)
                 .stream().map(this::toDto).toList();
         return new SmsDetailDto(toDto(message), events);
     }
 
     @Transactional(readOnly = true)
-    public SmsStatsDto stats() {
-        long total = messageRepository.count();
-        long delivered = messageRepository.countByStatus(SmsStatus.DELIVERED);
+    public SmsStatsDto stats(String username) {
+        String branchCode = branchScope(username);
+        long total = branchCode == null ? messageRepository.count() : messageRepository.countByBranchCode(branchCode);
+        long delivered = countStatus(branchCode, SmsStatus.DELIVERED);
         return new SmsStatsDto(
                 total,
-                messageRepository.countByStatus(SmsStatus.QUEUED),
-                messageRepository.countByStatus(SmsStatus.SCHEDULED),
-                messageRepository.countByStatus(SmsStatus.SENT),
+                countStatus(branchCode, SmsStatus.QUEUED),
+                countStatus(branchCode, SmsStatus.SCHEDULED),
+                countStatus(branchCode, SmsStatus.SENT),
                 delivered,
-                messageRepository.countByStatus(SmsStatus.FAILED),
-                messageRepository.countByStatus(SmsStatus.RETRYING),
-                messageRepository.countByStatus(SmsStatus.CANCELLED),
-                messageRepository.countByStatus(SmsStatus.BLOCKED),
+                countStatus(branchCode, SmsStatus.FAILED),
+                countStatus(branchCode, SmsStatus.RETRYING),
+                countStatus(branchCode, SmsStatus.CANCELLED),
+                countStatus(branchCode, SmsStatus.BLOCKED),
                 percentage(delivered, total),
-                messageRepository.totalCost()
+                branchCode == null ? messageRepository.totalCost() : messageRepository.totalCostByBranchCode(branchCode)
         );
     }
 
     @Transactional(readOnly = true)
-    public SmsAnalyticsDto analytics() {
-        List<SmsMessage> all = messageRepository.findAll();
+    public SmsAnalyticsDto analytics(String username) {
+        String branchCode = branchScope(username);
+        List<SmsMessage> all = messageRepository.findAll(
+                specification(null, null, null, null, null, branchCode));
         Map<String, Long> byStatus = new TreeMap<>();
         Map<String, Long> byCategory = new TreeMap<>();
         Map<String, Long> failureReasons = new TreeMap<>();
@@ -534,7 +567,7 @@ public class SmsService {
                 countStatus(all, SmsStatus.CANCELLED),
                 countStatus(all, SmsStatus.BLOCKED),
                 percentage(delivered, total),
-                messageRepository.totalCost(),
+                branchCode == null ? messageRepository.totalCost() : messageRepository.totalCostByBranchCode(branchCode),
                 byStatus,
                 byCategory,
                 failureReasons,
@@ -575,7 +608,8 @@ public class SmsService {
             optOutRepository.save(optOut);
             reply = "Bunna Bank: you have been unsubscribed from SMS alerts. Reply START to opt back in.";
             lifecycleEvent = SmsEventType.OPT_OUT;
-            auditService.log("sms-gateway", "SMS_OPT_OUT", "SmsOptOut", String.valueOf(optOut.getId()), from);
+            auditService.log("sms-gateway", "SMS_OPT_OUT", "SmsOptOut", String.valueOf(optOut.getId()), from,
+                    customer.map(this::uniqueCustomerBranch).orElse(null));
         } else if (command.startsWith("START") || command.startsWith("UNSTOP")) {
             Optional<SmsOptOut> optOut = optOutRepository.findByPhone(from);
             optOut.ifPresent(existing -> {
@@ -585,7 +619,8 @@ public class SmsService {
             });
             reply = "Bunna Bank: you are subscribed to SMS alerts again.";
             lifecycleEvent = SmsEventType.OPT_IN;
-            auditService.log("sms-gateway", "SMS_OPT_IN", "SmsOptOut", from, "Customer opted back in");
+            auditService.log("sms-gateway", "SMS_OPT_IN", "SmsOptOut", from, "Customer opted back in",
+                    customer.map(this::uniqueCustomerBranch).orElse(null));
         } else if (command.startsWith("BAL")) {
             reply = customer.map(this::balanceReply)
                     .orElse("Bunna Bank: no account is linked to this phone number.");
@@ -603,6 +638,10 @@ public class SmsService {
         message.setProvider("INBOUND");
         message.setProviderStatus("DELIVERED");
         message.setRequestedBy("sms-gateway");
+        customer.ifPresent(value -> {
+            message.setCustomerNo(value.getCustomerNo());
+            message.setBranchCode(uniqueCustomerBranch(value));
+        });
         message.setPriority(SmsPriority.NORMAL);
         message.setSegments(segments(reply));
         message.setCost(BigDecimal.ZERO);
@@ -617,13 +656,20 @@ public class SmsService {
     }
 
     @Transactional(readOnly = true)
-    public List<SmsOptOutDto> optOuts() {
-        return optOutRepository.findAllByOrderByUpdatedAtDesc().stream().map(this::toDto).toList();
+    public List<SmsOptOutDto> optOuts(String username) {
+        String branchCode = branchScope(username);
+        Set<String> branchPhones = branchCode == null
+                ? Set.of()
+                : customerRepository.findPhoneNumbersByAccountBranchCode(branchCode);
+        return optOutRepository.findAllByOrderByUpdatedAtDesc().stream()
+                .filter(optOut -> branchCode == null || branchPhones.contains(normalizePhone(optOut.getPhone())))
+                .map(this::toDto).toList();
     }
 
     @Transactional
     public SmsOptOutDto restoreOptOut(String phone, String actor) {
         String normalized = normalizePhone(phone);
+        assertRecipientInScope(normalized, branchScope(actor));
         SmsOptOut optOut = optOutRepository.findByPhone(normalized)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No opt-out found for this phone"));
         optOut.setActive(false);
@@ -655,9 +701,10 @@ public class SmsService {
     }
 
     private Specification<SmsMessage> specification(String status, String category, String q,
-                                                    LocalDateTime from, LocalDateTime to) {
+                                                    LocalDateTime from, LocalDateTime to, String branchCode) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (branchCode != null) predicates.add(cb.equal(root.get("branchCode"), branchCode));
             if (status != null && !status.isBlank()) {
                 predicates.add(cb.equal(root.get("status"), parseStatus(status)));
             }
@@ -681,9 +728,54 @@ public class SmsService {
         };
     }
 
-    private SmsMessage findMessage(Long id) {
-        return messageRepository.findById(id)
+    private SmsMessage findMessage(Long id, String branchCode) {
+        SmsMessage message = messageRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SMS message not found"));
+        if (branchCode != null && !branchCode.equals(message.getBranchCode())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "SMS message not found");
+        }
+        return message;
+    }
+
+    private long countStatus(String branchCode, SmsStatus status) {
+        return branchCode == null
+                ? messageRepository.countByStatus(status)
+                : messageRepository.countByBranchCodeAndStatus(branchCode, status);
+    }
+
+    private String branchScope(String username) {
+        AppUser user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
+        return accessService.scopeBranch(user);
+    }
+
+    private void requireBankWide(String username) {
+        AppUser user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
+        if (user.getRole() != Role.SUPER_ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only Super Admin can manage bank-wide SMS templates");
+        }
+    }
+
+    private void assertRecipientInScope(String phone, String branchCode) {
+        if (branchCode == null) return;
+        Customer customer = customerRepository.findByPhoneNo(phone)
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN,
+                        "Branch staff can only message customers assigned to their branch"));
+        boolean assigned = customer.getAccounts().stream()
+                .anyMatch(account -> branchCode.equals(account.getBranchCode()));
+        if (!assigned) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Branch staff can only message customers assigned to their branch");
+        }
+    }
+
+    private String uniqueCustomerBranch(Customer customer) {
+        Set<String> branches = customer.getAccounts().stream()
+                .map(Account::getBranchCode)
+                .filter(branch -> branch != null && !branch.isBlank())
+                .collect(java.util.stream.Collectors.toSet());
+        return branches.size() == 1 ? branches.iterator().next() : null;
     }
 
     private void event(SmsMessage message, SmsEventType type, String detail, String actor) {

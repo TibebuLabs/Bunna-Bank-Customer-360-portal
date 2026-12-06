@@ -51,7 +51,7 @@ public class SmsController {
     }
 
     @PostMapping("/templates")
-    @PreAuthorize("hasAuthority('sms:send')")
+    @PreAuthorize("hasAuthority('sms:template:manage')")
     public SmsTemplateDto createTemplate(@Valid @RequestBody CreateSmsTemplateRequest request,
                                          Authentication authentication) {
         return smsService.createTemplate(request, authentication.getName());
@@ -69,21 +69,22 @@ public class SmsController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
-            @RequestParam(defaultValue = "100") int limit
+            @RequestParam(defaultValue = "100") int limit,
+            Authentication authentication
     ) {
-        return smsService.messages(status, category, q, from, to, limit);
+        return smsService.messages(status, category, q, from, to, limit, authentication.getName());
     }
 
     @GetMapping("/messages/phone/{phone}")
     @PreAuthorize("hasAuthority('sms:view')")
-    public List<SmsMessageDto> messagesForPhone(@PathVariable String phone) {
-        return smsService.messagesForPhone(phone);
+    public List<SmsMessageDto> messagesForPhone(@PathVariable String phone, Authentication authentication) {
+        return smsService.messagesForPhone(phone, authentication.getName());
     }
 
     @GetMapping("/messages/{id}")
     @PreAuthorize("hasAuthority('sms:view')")
-    public SmsDetailDto messageDetail(@PathVariable Long id) {
-        return smsService.messageDetail(id);
+    public SmsDetailDto messageDetail(@PathVariable Long id, Authentication authentication) {
+        return smsService.messageDetail(id, authentication.getName());
     }
 
     @PostMapping("/messages/{id}/retry")
@@ -116,20 +117,20 @@ public class SmsController {
 
     @GetMapping("/stats")
     @PreAuthorize("hasAuthority('sms:view')")
-    public SmsStatsDto stats() {
-        return smsService.stats();
+    public SmsStatsDto stats(Authentication authentication) {
+        return smsService.stats(authentication.getName());
     }
 
     @GetMapping("/analytics")
     @PreAuthorize("hasAuthority('sms:view')")
-    public SmsAnalyticsDto analytics() {
-        return smsService.analytics();
+    public SmsAnalyticsDto analytics(Authentication authentication) {
+        return smsService.analytics(authentication.getName());
     }
 
     @GetMapping("/opt-outs")
     @PreAuthorize("hasAuthority('sms:view')")
-    public List<SmsOptOutDto> optOuts() {
-        return smsService.optOuts();
+    public List<SmsOptOutDto> optOuts(Authentication authentication) {
+        return smsService.optOuts(authentication.getName());
     }
 
     @PostMapping("/opt-outs/{phone}/restore")

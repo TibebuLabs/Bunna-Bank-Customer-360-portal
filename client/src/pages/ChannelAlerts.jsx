@@ -54,6 +54,7 @@ function money(value, currency = "ETB") {
 export default function ChannelAlerts() {
   const user = readUser();
   const canManage = can(user, "alert:manage");
+  const canManageRules = can(user, "alert:rule:manage");
 
   const [tab, setTab] = useState("alerts");
   const [alerts, setAlerts] = useState([]);
@@ -172,7 +173,7 @@ export default function ChannelAlerts() {
       ) : tab === "events" ? (
         <EventList events={events} />
       ) : (
-        <RuleList rules={rules} canManage={canManage} onToggle={async (rule) => {
+        <RuleList rules={rules} canManage={canManageRules} onToggle={async (rule) => {
           try {
             await api.patch(`/alerts/rules/${rule.id}/toggle`, null, { params: { active: !rule.active } });
             setNotice(`Rule ${rule.code} ${rule.active ? "disabled" : "enabled"}.`);

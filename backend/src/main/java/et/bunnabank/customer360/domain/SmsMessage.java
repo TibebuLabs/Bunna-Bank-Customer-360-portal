@@ -92,6 +92,9 @@ public class SmsMessage extends BaseEntity {
     @Column(name = "customer_no", length = 30)
     private String customerNo;
 
+    @Column(name = "branch_code", length = 20)
+    private String branchCode;
+
     @Column(length = 10)
     private String language = "EN";
 
@@ -315,6 +318,14 @@ public class SmsMessage extends BaseEntity {
 
     public void setCustomerNo(String customerNo) {
         this.customerNo = customerNo;
+    }
+
+    public String getBranchCode() {
+        return branchCode;
+    }
+
+    public void setBranchCode(String branchCode) {
+        this.branchCode = branchCode;
     }
 
     public String getLanguage() {

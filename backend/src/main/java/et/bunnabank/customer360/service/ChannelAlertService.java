@@ -1,10 +1,12 @@
 package et.bunnabank.customer360.service;
 
 import et.bunnabank.customer360.domain.Account;
+import et.bunnabank.customer360.domain.AppUser;
 import et.bunnabank.customer360.domain.AlertRecord;
 import et.bunnabank.customer360.domain.AlertRule;
 import et.bunnabank.customer360.domain.AlertSeverity;
 import et.bunnabank.customer360.domain.AlertStatus;
+import et.bunnabank.customer360.domain.Role;
 import et.bunnabank.customer360.domain.ChannelEvent;
 import et.bunnabank.customer360.domain.ChannelEventStatus;
 import et.bunnabank.customer360.domain.ChannelEventType;
@@ -22,10 +24,12 @@ import et.bunnabank.customer360.dto.ChannelIngestResponse;
 import et.bunnabank.customer360.dto.SmsMessageDto;
 import et.bunnabank.customer360.exception.ApiException;
 import et.bunnabank.customer360.repository.AccountRepository;
+import et.bunnabank.customer360.repository.AppUserRepository;
 import et.bunnabank.customer360.repository.AlertRecordRepository;
 import et.bunnabank.customer360.repository.AlertRuleRepository;
 import et.bunnabank.customer360.repository.ChannelEventRepository;
 import et.bunnabank.customer360.repository.CustomerRepository;
+import et.bunnabank.customer360.security.AccessService;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
@@ -61,7 +65,9 @@ public class ChannelAlertService {
     private final AlertRuleRepository ruleRepository;
     private final AlertRecordRepository alertRepository;
     private final AccountRepository accountRepository;
+    private final AppUserRepository userRepository;
     private final CustomerRepository customerRepository;
+    private final AccessService accessService;
     private final SmsService smsService;
     private final AuditService auditService;
 
@@ -73,19 +79,23 @@ public class ChannelAlertService {
             AlertRuleRepository ruleRepository,
             AlertRecordRepository alertRepository,
             AccountRepository accountRepository,
+            AppUserRepository userRepository,
             CustomerRepository customerRepository,
             SmsService smsService,
             AuditService auditService,
-            @Value("${app.alerts.webhook-token:demo-channel-token}") String webhookToken,
+            AccessService accessService,
+            @Value("${app.alerts.webhook-token}") String webhookToken,
             @Value("${app.alerts.operations-phone:0911000001}") String operationsPhone
     ) {
         this.eventRepository = eventRepository;
         this.ruleRepository = ruleRepository;
         this.alertRepository = alertRepository;
         this.accountRepository = accountRepository;
+        this.userRepository = userRepository;
         this.customerRepository = customerRepository;
         this.smsService = smsService;
         this.auditService = auditService;
+        this.accessService = accessService;
         this.webhookToken = webhookToken;
         this.operationsPhone = operationsPhone;
     }
@@ -110,6 +120,7 @@ public class ChannelAlertService {
         String dedupe = buildDedupe(request, channel, eventType);
         Optional<ChannelEvent> previous = eventRepository.findByDedupeKey(dedupe);
         if (previous.isPresent()) {
+            assertIngestScope(actor, previous.get().getBranchCode());
             return duplicateResponse(previous.get(), "Duplicate event ignored");
         }
 
@@ -120,6 +131,7 @@ public class ChannelAlertService {
         }
         Optional<ChannelEvent> sameRef = eventRepository.findByEventRef(eventRef);
         if (sameRef.isPresent()) {
+            assertIngestScope(actor, sameRef.get().getBranchCode());
             return duplicateResponse(sameRef.get(), "Event reference already processed");
         }
 
@@ -129,7 +141,16 @@ public class ChannelAlertService {
         String customerNo = firstNonBlank(request.customerNo(), customer != null ? customer.getCustomerNo() : null);
         String customerName = customer != null ? customer.getFullName() : null;
         String phone = firstNonBlank(request.phone(), customer != null ? customer.getPhoneNo() : null);
-        String branchCode = firstNonBlank(request.branchCode(), account != null ? account.getBranchCode() : null);
+        String customerBranch = customer != null ? uniqueCustomerBranch(customer) : null;
+        if (account == null && customer != null && request.branchCode() != null
+                && !customer.getAccounts().isEmpty()
+                && customer.getAccounts().stream().noneMatch(a -> request.branchCode().equals(a.getBranchCode()))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "The customer does not belong to the requested branch");
+        }
+        String branchCode = account != null
+                ? account.getBranchCode()
+                : firstNonBlank(customerBranch, request.branchCode());
+        assertIngestScope(actor, branchCode);
         BigDecimal amount = request.amount();
         String currency = firstNonBlank(request.currency(), "ETB");
         String errorCode = trimToNull(request.errorCode());
@@ -219,9 +240,9 @@ public class ChannelAlertService {
         eventRepository.save(event);
 
         auditService.log(actor, "CHANNEL_EVENT_INGEST", "ChannelEvent", eventRef,
-                channel + "/" + eventType + " -> " + alert.getReference() + " (" + severity + ")");
+                channel + "/" + eventType + " -> " + alert.getReference() + " (" + severity + ")", branchCode);
         auditService.log(actor, "ALERT_CREATED", "AlertRecord", alert.getReference(),
-                alert.getSummary());
+                alert.getSummary(), branchCode);
 
         return new ChannelIngestResponse(eventRef, event.getStatus().name(), alert.getReference(),
                 severity.name(), rule.getCode(), alert.isCustomerNotified(), alert.isOperationsNotified(),
@@ -234,7 +255,7 @@ public class ChannelAlertService {
      */
     @Transactional
     public AlertRecordDto resendNotification(Long id, boolean customer, boolean operations, String actor) {
-        AlertRecord alert = findAlert(id);
+        AlertRecord alert = findAlertForUser(id, actor);
         AlertRule rule = ruleFor(alert);
         int sent = notify(alert, rule, customer, operations, actor);
         alertRepository.save(alert);
@@ -249,7 +270,7 @@ public class ChannelAlertService {
 
     @Transactional
     public AlertRecordDto acknowledge(Long id, String note, String actor) {
-        AlertRecord alert = findAlert(id);
+        AlertRecord alert = findAlertForUser(id, actor);
         if (alert.getStatus() == AlertStatus.RESOLVED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Resolved alerts cannot be acknowledged");
         }
@@ -264,7 +285,7 @@ public class ChannelAlertService {
 
     @Transactional
     public AlertRecordDto escalate(Long id, String note, String actor) {
-        AlertRecord alert = findAlert(id);
+        AlertRecord alert = findAlertForUser(id, actor);
         if (alert.getStatus() == AlertStatus.RESOLVED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Resolved alerts cannot be escalated");
         }
@@ -280,7 +301,7 @@ public class ChannelAlertService {
 
     @Transactional
     public AlertRecordDto resolve(Long id, String note, String actor) {
-        AlertRecord alert = findAlert(id);
+        AlertRecord alert = findAlertForUser(id, actor);
         alert.setStatus(AlertStatus.RESOLVED);
         alert.setResolvedBy(actor);
         alert.setResolvedAt(LocalDateTime.now());
@@ -296,9 +317,11 @@ public class ChannelAlertService {
 
     @Transactional(readOnly = true)
     public List<AlertRecordDto> alerts(String status, String severity, String channel, String eventType,
-                                       String q, LocalDateTime from, LocalDateTime to, int limit) {
+                                       String q, LocalDateTime from, LocalDateTime to, int limit, String username) {
+        String branchCode = branchScope(username);
         Specification<AlertRecord> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (branchCode != null) predicates.add(cb.equal(root.get("branchCode"), branchCode));
             if (hasText(status)) predicates.add(cb.equal(root.get("status"), parseAlertStatus(status)));
             if (hasText(severity)) predicates.add(cb.equal(root.get("severity"), parseSeverity(severity)));
             if (hasText(channel)) predicates.add(cb.equal(root.get("channel"), parseChannel(channel)));
@@ -325,9 +348,11 @@ public class ChannelAlertService {
 
     @Transactional(readOnly = true)
     public List<ChannelEventDto> events(String channel, String eventType, String status, String q,
-                                        LocalDateTime from, LocalDateTime to, int limit) {
+                                        LocalDateTime from, LocalDateTime to, int limit, String username) {
+        String branchCode = branchScope(username);
         Specification<ChannelEvent> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (branchCode != null) predicates.add(cb.equal(root.get("branchCode"), branchCode));
             if (hasText(channel)) predicates.add(cb.equal(root.get("channel"), parseChannel(channel)));
             if (hasText(eventType)) predicates.add(cb.equal(root.get("eventType"), parseEventType(eventType)));
             if (hasText(status)) predicates.add(cb.equal(root.get("status"), parseEventStatus(status)));
@@ -351,13 +376,17 @@ public class ChannelAlertService {
     }
 
     @Transactional(readOnly = true)
-    public AlertRecordDto alert(Long id) {
-        return toDto(findAlert(id));
+    public AlertRecordDto alert(Long id, String username) {
+        return toDto(findAlertForUser(id, username));
     }
 
     @Transactional(readOnly = true)
-    public AlertStatsDto stats() {
-        List<AlertRecord> all = alertRepository.findAll();
+    public AlertStatsDto stats(String username) {
+        String branchCode = branchScope(username);
+        Specification<AlertRecord> scope = (root, query, cb) -> branchCode == null
+                ? cb.conjunction()
+                : cb.equal(root.get("branchCode"), branchCode);
+        List<AlertRecord> all = alertRepository.findAll(scope);
         Map<String, Long> byChannel = new TreeMap<>();
         Map<String, Long> bySeverity = new TreeMap<>();
         Map<String, Long> byEventType = new TreeMap<>();
@@ -401,7 +430,9 @@ public class ChannelAlertService {
                 bySeverity,
                 byEventType,
                 topErrors,
-                alertRepository.findTop10ByOrderByCreatedAtDesc().stream().map(this::toDto).toList()
+                alertRepository.findAll(scope, PageRequest.of(0, 10,
+                                Sort.by(Sort.Direction.DESC, "createdAt")))
+                        .getContent().stream().map(this::toDto).toList()
         );
     }
 
@@ -416,6 +447,7 @@ public class ChannelAlertService {
 
     @Transactional
     public AlertRuleDto createRule(AlertRuleRequest request, String actor) {
+        requireBankWide(actor);
         if (request.code() == null || request.code().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Rule code is required");
         }
@@ -433,6 +465,7 @@ public class ChannelAlertService {
 
     @Transactional
     public AlertRuleDto updateRule(Long id, AlertRuleRequest request, String actor) {
+        requireBankWide(actor);
         AlertRule rule = ruleRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Alert rule not found"));
         applyRule(rule, request, false);
@@ -443,6 +476,7 @@ public class ChannelAlertService {
 
     @Transactional
     public AlertRuleDto toggleRule(Long id, boolean active, String actor) {
+        requireBankWide(actor);
         AlertRule rule = ruleRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Alert rule not found"));
         rule.setActive(active);
@@ -493,7 +527,7 @@ public class ChannelAlertService {
             String customerTemplate = firstNonBlank(rule.getCustomerTemplateCode(), "TXN_FAILED_CUSTOMER");
             SmsMessageDto sms = smsService.sendSystem(customerTemplate, customerFallback(alert),
                     alert.getPhone(), variables, SmsCategory.TRANSACTION, "AlertRecord", alert.getReference(),
-                    actor, priority, true);
+                    alert.getBranchCode(), actor, priority, true);
             if (sms != null) {
                 alert.setCustomerSmsId(sms.id());
                 alert.setCustomerNotified(true);
@@ -506,7 +540,7 @@ public class ChannelAlertService {
             String operationsTemplate = firstNonBlank(rule.getOperationsTemplateCode(), "TXN_FAILED_OPS");
             SmsMessageDto sms = smsService.sendSystem(operationsTemplate, operationsFallback(alert), phone,
                     variables, SmsCategory.ALERT, "AlertRecord", alert.getReference(),
-                    actor, priority, false);
+                    alert.getBranchCode(), actor, priority, false);
             if (sms != null) {
                 alert.setOperationsSmsId(sms.id());
                 alert.setOperationsNotified(true);
@@ -623,6 +657,46 @@ public class ChannelAlertService {
     private AlertRecord findAlert(Long id) {
         return alertRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Alert not found"));
+    }
+
+    private AlertRecord findAlertForUser(Long id, String username) {
+        AlertRecord alert = findAlert(id);
+        AppUser user = requireUser(username);
+        accessService.assertCanAccessBranch(user, alert.getBranchCode(), "This alert belongs to another branch");
+        return alert;
+    }
+
+    private String branchScope(String username) {
+        return accessService.scopeBranch(requireUser(username));
+    }
+
+    private AppUser requireUser(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
+    }
+
+    private void requireBankWide(String username) {
+        Role role = requireUser(username).getRole();
+        if (role != Role.SUPER_ADMIN && role != Role.IT_ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only Super Admin or IT Admin can manage bank-wide alert rules");
+        }
+    }
+
+    private void assertIngestScope(String actor, String branchCode) {
+        userRepository.findByUsername(actor).ifPresent(user -> {
+            if (!accessService.canAccessBranch(user, branchCode)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "The event belongs to another branch");
+            }
+        });
+    }
+
+    private String uniqueCustomerBranch(Customer customer) {
+        List<String> branches = customer.getAccounts().stream()
+                .map(Account::getBranchCode)
+                .filter(code -> code != null && !code.isBlank())
+                .distinct()
+                .toList();
+        return branches.size() == 1 ? branches.get(0) : null;
     }
 
     private long countStatus(List<AlertRecord> alerts, AlertStatus status) {

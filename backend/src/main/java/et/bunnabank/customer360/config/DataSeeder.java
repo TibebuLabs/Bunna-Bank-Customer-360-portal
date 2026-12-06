@@ -672,6 +672,15 @@ public class DataSeeder implements CommandLineRunner {
         message.setSegments(segments);
         message.setCost(status == SmsStatus.BLOCKED ? BigDecimal.ZERO : BigDecimal.valueOf(0.35 * segments));
         message.setRequestedBy(requestedBy);
+        customerRepository.findByPhoneNo(phone).ifPresent(customer -> {
+            message.setCustomerNo(customer.getCustomerNo());
+            List<String> branches = customer.getAccounts().stream()
+                    .map(Account::getBranchCode)
+                    .filter(branch -> branch != null && !branch.isBlank())
+                    .distinct()
+                    .toList();
+            if (branches.size() == 1) message.setBranchCode(branches.get(0));
+        });
         message.setPriority(priority == null ? SmsPriority.NORMAL : priority);
         message.setAttempts(status == SmsStatus.SCHEDULED || status == SmsStatus.QUEUED || status == SmsStatus.BLOCKED
                 ? 0 : Math.max(1, attempts));
@@ -898,6 +907,7 @@ public class DataSeeder implements CommandLineRunner {
     private void audit(String actor, String action, String entityType, String entityId, String detail) {
         AuditLog entry = new AuditLog();
         entry.setActorUsername(actor);
+        userRepository.findByUsername(actor).ifPresent(user -> entry.setBranchCode(user.getBranchCode()));
         entry.setAction(action);
         entry.setEntityType(entityType);
         entry.setEntityId(entityId);

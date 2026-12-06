@@ -9,5 +9,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
     List<AuditLog> findTop200ByOrderByCreatedAtDesc();
 
+    List<AuditLog> findTop200ByBranchCodeOrderByCreatedAtDesc(String branchCode);
+
     List<AuditLog> findTop100ByActorUsernameOrderByCreatedAtDesc(String actorUsername);
 }

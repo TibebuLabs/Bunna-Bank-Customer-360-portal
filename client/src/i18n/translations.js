@@ -35,8 +35,8 @@ const en = {
 
   // Search page
   customerLookup: "Customer Lookup",
-  searchSubtitle: "Search by customer name, phone number, CIF or account number",
-  searchPlaceholder: "Enter name, phone number, CIF or account number",
+  searchSubtitle: "Search by Account Number, Phone Number or Name",
+  searchPlaceholder: "Enter Account No., Phone No. or Name",
   searching: "Searching...",
   search: "Search",
   searchPromptTitle: "Search for a customer",
@@ -85,15 +85,7 @@ const en = {
 
   // Reports
   reportsTitle: "Reports",
-  reportsSubtitle: "Branch-scoped account status and daily transaction summary",
-  myBranch: "My Branch",
-  dailyActivity: "Daily transaction activity",
-  lastSevenDays: "Last 7 days",
-  dailyDate: "Date",
-  transactionCount: "Transactions",
-  transactionVolume: "Transaction volume (ETB)",
-  failedCount: "Failed",
-  failedAmount: "Failed amount (ETB)",
+  reportsSubtitle: "Live account status summary — demo data",
   bankLevel: "Bank Level",
   districtLevel: "District Level",
   branchLevel: "Branch Level",
@@ -247,8 +239,8 @@ const am = {
 
   // Search page
   customerLookup: "የደንበኛ ፍለጋ",
-  searchSubtitle: "በደንበኛ ስም፣ ስልክ ቁጥር፣ CIF ወይም የመለያ ቁጥር ይፈልጉ",
-  searchPlaceholder: "ስም፣ ስልክ ቁጥር፣ CIF ወይም የመለያ ቁጥር ያስገቡ",
+  searchSubtitle: "በመለያ ቁጥር፣ ስልክ ቁጥር ወይም ስም ይፈልጉ",
+  searchPlaceholder: "የመለያ ቁጥር፣ ስልክ ቁጥር ወይም ስም ያስገቡ",
   searching: "በመፈለግ ላይ...",
   search: "ፈልግ",
   searchPromptTitle: "ደንበኛ ይፈልጉ",
@@ -297,15 +289,7 @@ const am = {
 
   // Reports
   reportsTitle: "ሪፖርቶች",
-  reportsSubtitle: "የቅርንጫፍ የመለያ ሁኔታ እና ዕለታዊ ግብይቶች ማጠቃለያ",
-  myBranch: "የእኔ ቅርንጫፍ",
-  dailyActivity: "ዕለታዊ የግብይት እንቅስቃሴ",
-  lastSevenDays: "ያለፉት 7 ቀናት",
-  dailyDate: "ቀን",
-  transactionCount: "ግብይቶች",
-  transactionVolume: "የግብይት መጠን (ብር)",
-  failedCount: "ያልተሳኩ",
-  failedAmount: "ያልተሳካ መጠን (ብር)",
+  reportsSubtitle: "የቀጥታ የመለያ ሁኔታ ማጠቃለያ — የሙከራ ውሂብ",
   bankLevel: "የባንክ ደረጃ",
   districtLevel: "የወረዳ ደረጃ",
   branchLevel: "የቅርንጫፍ ደረጃ",

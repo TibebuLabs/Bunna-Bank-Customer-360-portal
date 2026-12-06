@@ -81,13 +81,13 @@ All dedicated demo accounts use password **`Demo@123`** if you want to type the 
 | Unlock CBS users | Yes, all | Yes, `101` | No | No | View only, all | Yes, all |
 | ERP password reset | Yes | Yes, `101` | No | No | No | Yes |
 | Customer account unlock | Request + approve | Request + approve, `101` | Request + verify, `101` | Request + verify, `101` | Approve only, all | View only, all |
-| SMS Center | Full | Full, bank-wide data | Send + view, bank-wide data | View only, bank-wide data | View only, bank-wide data | No SMS nav |
-| Channel Alerts | Full | Manage, bank-wide data | View only, bank-wide data | View only, bank-wide data | Manage, bank-wide data | Manage, bank-wide data |
+| SMS Center | Full | Full, branch `101` data | Send + view, branch `101` customers | View only, branch `101` data | View only, all branches | No SMS nav |
+| Channel Alerts | Full | Manage branch `101` alerts; no global rule edits | View branch `101` | View branch `101` | Manage all-branch alerts; no global rule edits | Manage all-branch alerts and global rules |
 | Users & Roles | Yes, all | Yes, `101`, Officer/Teller only | No | No | No | Yes, all |
-| Audit Trail | Yes | Yes, bank-wide data | No | No | Yes, bank-wide data | Yes, bank-wide data |
+| Audit Trail | Yes | Branch `101` events | No | No | Yes, bank-wide data | Yes, bank-wide data |
 | IT Support / Network Info | Yes | Yes | Yes | Yes | Yes | Yes |
 
-> **Important review point:** SMS, channel alerts, and audit are currently **not branch-scoped**. A branch manager sees every branch's SMS, every alert, and every audit event. This is called out in section 9.
+> SMS, channel alerts, and audit history are filtered by branch on the server. Branch staff can send SMS only to customers who have an account in their branch. SMS template creation is Super Admin-only; global alert-rule changes are limited to Super Admin and IT Admin.
 
 ---
 
@@ -729,7 +729,7 @@ Expected: all 20 seeded users (21 if you completed 5.7.3 and did not restart), r
 
 **Test 5.8.1 - baseline stats and log**
 
-Log in as **Super Admin** or **Branch Manager**, open **SMS Center**.
+Log in as **Super Admin** to inspect the bank-wide baseline, open **SMS Center**.
 
 Expected stats:
 
@@ -744,6 +744,8 @@ Expected stats:
 The log shows 40 messages. The table includes phone, body, category, status, requested by, template, batch, customer, failure code, and error. Status filters include `QUEUED`, `SCHEDULED`, `SENT`, `DELIVERED`, `FAILED`, `RETRYING`, `CANCELLED`, and `BLOCKED`.
 
 > Wait about two minutes after backend start before checking these stats. Until SMS `#7` retries, the page shows Delivered `32` and Scheduled / retrying `2` (`80.0%`).
+
+Branch Managers, Officers, and Tellers see only SMS associated with customers in their own branch; their counts are therefore lower than the bank-wide baseline.
 
 **Test 5.8.2 - search and filters**
 
@@ -778,6 +780,8 @@ Expected: because `app.sms.auto-deliver=true` in demo mode, the message becomes 
 > Retry `#9` after you have demonstrated the failure. It is the most stable failure sample.
 
 **Test 5.8.6 - send a single SMS**
+
+Use **Super Admin** for the bank-wide SMS lifecycle tests below. Branch staff can send only to customers assigned to their own branch.
 
 1. Open the **Send SMS** tab.
 2. Mode: **Single**.
@@ -882,7 +886,7 @@ Expected: the message moves to `RETRYING` if attempts remain, or `FAILED` with `
 
 **Test 5.9.1 - baseline stats**
 
-Log in as **Super Admin** or **Branch Manager**, open **Channel Alerts**.
+Log in as **Super Admin** to inspect bank-wide alert counts. Branch staff see only their branch's alerts and channel events.
 
 Expected:
 
@@ -1008,7 +1012,7 @@ Expected:
 
 1. Open the **Alert rules** tab.
 
-Expected: 9 rules in priority order, from `FRAUD_CRITICAL` (10) to `DEFAULT_FAILURE` (900). Toggle `DEFAULT_FAILURE` off and on. Create a test rule:
+Expected: 9 rules in priority order, from `FRAUD_CRITICAL` (10) to `DEFAULT_FAILURE` (900). Only Super Admin and IT Admin can change global rules. As one of those roles, toggle `DEFAULT_FAILURE` off and on, then create a test rule:
 
 - Code: `DEMO_LOW_ATM`
 - Name: `Demo low ATM`
@@ -1172,33 +1176,23 @@ Use this table as the short acceptance test for branch scoping.
 | Users | 11 branch-101 users | Users page total = 11 |
 | CBS users | 11 branch-101 users, 2 locked | Unlock page stats |
 | Unlock requests | 1 request (`UNL-100002`) | Customer Accounts tab |
-| SMS | **Currently all 40, bank-wide** | Review finding |
-| Channel alerts | **Currently all 16, bank-wide** | Review finding |
-| Audit | **Currently all events, bank-wide** | Review finding |
+| SMS | Branch-scoped for branch roles; 40 total for bank-wide roles | SMS page |
+| Channel alerts | Branch-scoped for branch roles; 16 total for bank-wide roles | Channel Alerts page |
+| Audit | Branch-scoped for branch roles; full history for bank-wide roles | Audit Trail page |
 
 ---
 
 ## 8. Review findings
 
-### 8.1 Critical - self-registered branch roles become bank-wide
+### 8.1 Resolved - self-registered branch roles require branch scope
 
-**Evidence:** `RegisterRequest.branchCode` is optional, the public `/register` page does not send a branch code, and `AccessService` treats a `BRANCH_MANAGER`, `OFFICER`, or `TELLER` with a null/blank `branchCode` as bank-wide. A self-registered officer therefore sees every branch's accounts and transactions.
+The previous branchless-role finding is resolved in the current code. `AuthService` requires a valid branch for Officer/Teller registration, and `AccessService` fails closed for branch roles with a missing branch. Only `SUPER_ADMIN`, `COMPLIANCE`, and `IT_ADMIN` receive bank-wide access.
 
-**Reproduction:**
+**Regression checks:** registration without a valid branch is rejected; a branch role with no branch cannot access customer accounts. Keep these checks in place before deployment.
 
-1. Open `/register`.
-2. Register `selfreg.officer` with password `Test@1234` and role Officer.
-3. Log in and search `TIGIST` or `DAWIT`.
+### 8.2 Resolved - SMS, channel alerts, and audit are branch-scoped
 
-**Current result:** cross-branch accounts are visible. **Expected:** registration must require a valid branch code, or branchless branch roles must be denied. This should be fixed before any non-demo deployment.
-
-**Recommendation:** make `branchCode` required for branch roles at registration, validate it against `BranchRepository`, and change `AccessService` so a null branch means "no access" rather than "bank-wide". Keep bank-wide access only for `SUPER_ADMIN`, `COMPLIANCE`, and `IT_ADMIN`.
-
-### 8.2 High - SMS, channel alerts, and audit are bank-wide for branch roles
-
-**Evidence:** The branch manager sees all 40 SMS, all 16 alerts, and every audit event. The manager can acknowledge, escalate, resolve, and resend notifications for other branches' alerts. The branch manager can read other branches' customer phone numbers, message bodies, alert details, and audit details.
-
-**Recommendation:** add a `branchCode` to `SmsMessage`, `AlertRecord`, and `AuditLog` (or derive it from the customer/account), then apply `AccessService.scopeBranch` to list, stats, detail, and action methods. At minimum, filter alert actions and SMS lists for branch roles and add a branch filter to the audit endpoint. If audit must remain bank-wide, restrict it to Compliance and Super Admin only.
+SMS messages and audit events now carry branch context. Alert/event lists, statistics, details, and actions apply the caller's branch scope; branch staff cannot create or change global alert rules. Branch staff can send SMS only to a customer with an account in their branch. Existing PostgreSQL databases must apply `backend/src/main/resources/db/manual/V1__branch_scope.sql` before startup; unassigned legacy records remain head-office-only.
 
 ### 8.3 High - unlock stats and list disagree for Officer/Teller
 
