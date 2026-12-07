@@ -4,6 +4,9 @@ spring:
     username: ${DB_USER:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      data-source-properties:
+        prepareThreshold: ${PG_PREPARE_THRESHOLD:0}
   jpa:
     hibernate:
       ddl-auto: ${DDL_AUTO:validate}
