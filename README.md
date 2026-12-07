@@ -342,6 +342,22 @@ java -jar target/customer360-api-1.0.0.jar
 
 Apply [V1__branch_scope.sql](backend/src/main/resources/db/manual/V1__branch_scope.sql) through the bank's approved database-change process before starting the PostgreSQL profile. `DDL_AUTO=validate` prevents Hibernate from silently modifying production schema.
 
+#### Supabase
+
+Keep Supabase credentials on the backend. Do not add a database password, pooler URL, or Supabase service-role key to the Vite client or any `VITE_*` variable. The Spring API uses JDBC, so convert the Supabase transaction-pooler URI to a JDBC URL and pass its username and password separately:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "postgres"
+$env:DATABASE_URL = "jdbc:postgresql://aws-0-eu-west-1.pooler.supabase.com:6543/postgres?sslmode=require"
+$env:DB_USER = "postgres.hgsrtltgltqnxwyrewru"
+$env:DB_PASSWORD = "<your Supabase database password>"
+$env:PG_PREPARE_THRESHOLD = "0"
+$env:JWT_SECRET = "<strong random secret>"
+# Also set SMS_INBOUND_TOKEN, SMS_CALLBACK_TOKEN, SMS_PROVIDER, and ALERT_WEBHOOK_TOKEN.
+```
+
+Port `6543` is the shared transaction-mode pooler for application traffic. The PostgreSQL profile disables JDBC server-side prepared statements by default (`PG_PREPARE_THRESHOLD=0`) for compatibility with transaction pooling. Do not append the URI-only `pgbouncer=true` option to the JDBC URL. The supplied session-mode URI on port `5432` (`DIRECT_URL`) is for migration tooling, not the running API; this backend does not consume `DIRECT_URL` or run migrations automatically. Apply the required schema changes, including `V1__branch_scope.sql`, with the session-mode connection before deploying. Keep `DDL_AUTO=validate`; an empty Supabase database must be initialized with the application's approved schema migrations before the API can start.
+
 ### H2 console (demo)
 
 While the demo profile runs, open **http://localhost:8080/h2-console** with JDBC URL `jdbc:h2:mem:bunna`, user `sa`, and an empty password.
