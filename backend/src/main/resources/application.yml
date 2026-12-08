@@ -1,4 +1,6 @@
 spring:
+  profiles:
+    default: postgres
   application:
     name: bunna-customer-360-api
   jackson:

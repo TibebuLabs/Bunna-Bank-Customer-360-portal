@@ -19,8 +19,10 @@ import {
 // Base URL for API calls
 // Vite proxies /api to the Spring Boot backend on :8080 in development.
 // In production the client and API are served from the same origin.
+const apiBaseUrl = String(import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+
 const api = axios.create({
-  baseURL: "/api",
+  baseURL: apiBaseUrl,
 });
 
 // ============================================================

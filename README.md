@@ -299,16 +299,21 @@ Webhook tokens in demo mode: SMS callback `demo-callback-token`, inbound `demo-i
 
 ## Configuration
 
-The application has no implicit active profile. Use `SPRING_PROFILES_ACTIVE=demo` for the local seeded demo. The base configuration fails closed when secrets or a production database password are missing.
+The default Spring profile is `postgres`, intended for the Supabase PostgreSQL connection configured through environment variables. Demo mode is opt-in: use `SPRING_PROFILES_ACTIVE=demo` only for a local seeded H2 demo. The PostgreSQL profile fails closed when database credentials are missing and validates, but does not create or migrate, the schema.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SERVER_PORT` | `8080` | API port |
 | `JWT_SECRET` | Required outside the demo profile | Signing key; keep in a secret manager |
 | `JWT_EXPIRATION_MINUTES` | `480` | Token lifetime |
+| `DATABASE_URL` | Required | PostgreSQL JDBC URL; use the Supabase transaction pooler URL |
+| `DB_USER` | Required | PostgreSQL username; Supabase pooler users usually include the project ref |
+| `DB_PASSWORD` | Required | Supabase database password |
+| `DDL_AUTO` | `validate` | Hibernate schema mode; keep as `validate` for production |
 | `DEMO_MODE` | `false` | Enables demo-login and demo OTP echo |
 | `SEED_DATA` | `false` | Seeds demo users/customers/etc. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Allowed browser origins |
+| `VITE_API_URL` | `/api` | Frontend API base URL; use only same-origin or an explicitly trusted API origin |
 | `SMS_COST` | `0.35` | Cost per SMS segment |
 | `SMS_INBOUND_TOKEN` | Required | Inbound webhook token |
 | `SMS_CALLBACK_TOKEN` | Required | Delivery-receipt webhook token |
@@ -323,6 +328,26 @@ The application has no implicit active profile. Use `SPRING_PROFILES_ACTIVE=demo
 | `ALERT_MONITOR_INTERVAL_MS` | `60000` | Failure monitor interval |
 
 ### PostgreSQL profile
+
+The backend does not automatically load `.env` files. Copy `.env.example` to the
+root `.env`, replace every placeholder with your Supabase connection settings and
+locally generated secrets, then run `.\backend\run.ps1` from the repository root.
+The script loads the root `.env`, rejects unconfigured placeholders, and starts
+Spring Boot with the default PostgreSQL profile. Never commit real credentials;
+`.env` is ignored by Git.
+
+For an optional local PostgreSQL instance instead of Supabase, start the Compose
+database and set `DATABASE_URL=jdbc:postgresql://localhost:5432/bunna_bank`,
+`DB_USER=postgres`, and `DB_PASSWORD` to the same value as `POSTGRES_PASSWORD`.
+The Supabase pooler values are the default examples in `.env.example`; do not use
+them when connecting to the local Compose database.
+
+```powershell
+docker compose up -d postgres
+```
+
+PostgreSQL is the default Spring profile, so no explicit profile flag is required.
+`SPRING_PROFILES_ACTIVE=postgres` may be set explicitly if desired.
 
 ```bash
 SPRING_PROFILES_ACTIVE=postgres \
@@ -344,16 +369,18 @@ Apply [V1__branch_scope.sql](backend/src/main/resources/db/manual/V1__branch_sco
 
 #### Supabase
 
-Keep Supabase credentials on the backend. Do not add a database password, pooler URL, or Supabase service-role key to the Vite client or any `VITE_*` variable. The Spring API uses JDBC, so convert the Supabase transaction-pooler URI to a JDBC URL and pass its username and password separately:
+Keep Supabase credentials on the backend. Do not add a database password, pooler URL, or Supabase service-role key to the Vite client or any `VITE_*` variable. The Spring API uses JDBC, so convert the Supabase transaction-pooler URI to a JDBC URL and pass its username and password separately. Replace the host, project ref, and password with the values from your Supabase project's connection settings:
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE = "postgres"
-$env:DATABASE_URL = "jdbc:postgresql://aws-0-eu-west-1.pooler.supabase.com:6543/postgres?sslmode=require"
-$env:DB_USER = "postgres.hgsrtltgltqnxwyrewru"
+$env:DATABASE_URL = "jdbc:postgresql://YOUR_POOLER_HOST:6543/postgres?sslmode=require"
+$env:DB_USER = "postgres.YOUR_PROJECT_REF"
 $env:DB_PASSWORD = "<your Supabase database password>"
-$env:PG_PREPARE_THRESHOLD = "0"
 $env:JWT_SECRET = "<strong random secret>"
+$env:PG_PREPARE_THRESHOLD = "0"
+$env:DEMO_MODE = "false"
+$env:SEED_DATA = "false"
 # Also set SMS_INBOUND_TOKEN, SMS_CALLBACK_TOKEN, SMS_PROVIDER, and ALERT_WEBHOOK_TOKEN.
+.\mvnw.cmd spring-boot:run
 ```
 
 Port `6543` is the shared transaction-mode pooler for application traffic. The PostgreSQL profile disables JDBC server-side prepared statements by default (`PG_PREPARE_THRESHOLD=0`) for compatibility with transaction pooling. Do not append the URI-only `pgbouncer=true` option to the JDBC URL. The supplied session-mode URI on port `5432` (`DIRECT_URL`) is for migration tooling, not the running API; this backend does not consume `DIRECT_URL` or run migrations automatically. Apply the required schema changes, including `V1__branch_scope.sql`, with the session-mode connection before deploying. Keep `DDL_AUTO=validate`; an empty Supabase database must be initialized with the application's approved schema migrations before the API can start.

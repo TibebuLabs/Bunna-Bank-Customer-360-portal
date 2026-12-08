@@ -396,7 +396,7 @@ export async function mockAdapter(config) {
     currentUser = userWithLabel(found);
     return buildResponse(config, { token: `mock-token-${found.username}`, user: currentUser });
   }
-  if (method === "POST" && path === "/auth-demo-login") {
+  if (method === "POST" && (path === "/auth/demo-login" || path === "/auth-demo-login")) {
     const username = DEMO_USERS_BY_ROLE[body.role];
     const found = mockData.users.find((item) => item.username === username);
     if (!found) errorResponse(config, 404, `No mock account is configured for role ${body.role}.`);

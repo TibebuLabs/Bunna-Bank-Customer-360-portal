@@ -107,8 +107,8 @@ const LoginPage = () => {
     setDemoLoading(role);
     setErrors({});
     try {
-      await ensureMockMode(import.meta.env.DEV);
-      const { data } = await api.post("/auth-demo-login", { role });
+      await ensureMockMode();
+      const { data } = await api.post("/auth/demo-login", { role });
       if (!data?.token || !data?.user) {
         setErrors({ general: "Invalid demo login response from server" });
         return;
@@ -353,7 +353,7 @@ export const DemoLoginButtons = ({
       >
         <HiSparkles className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
         <span>
-          Click a role for one-click demo login. The mock profile and permissions load locally.
+          Click a role for one-click demo login. Demo login requires the demo backend profile.
         </span>
       </div>
 

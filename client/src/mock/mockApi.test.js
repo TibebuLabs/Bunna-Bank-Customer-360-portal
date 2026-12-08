@@ -30,14 +30,14 @@ describe("offline demo API", () => {
     ];
 
     for (const role of roles) {
-      const { data } = await api.post("/auth-demo-login", { role });
+      const { data } = await api.post("/auth/demo-login", { role });
       expect(data.token).toMatch(/^mock-token-/);
       expect(data.user.role).toBe(role);
     }
   });
 
   it("limits branch-manager customer search to its assigned branch", async () => {
-    const { data: login } = await api.post("/auth-demo-login", { role: "BRANCH_MANAGER" });
+    const { data: login } = await api.post("/auth/demo-login", { role: "BRANCH_MANAGER" });
     storage.set("user", JSON.stringify(login.user));
 
     const inBranch = await api.get("/customers/search", { params: { q: "1019501030289" } });
