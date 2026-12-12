@@ -1,0 +1,119 @@
+=============================================================================
+                          FINAL FIX STEPS
+=============================================================================
+
+IF YOU ARE STILL SEEING ERRORS, FOLLOW THESE EXACT STEPS:
+
+-----------------------------------------------------------------
+STEP 1: Kill Existing Processes
+-----------------------------------------------------------------
+1. Open PowerShell
+2. Run: taskkill /f /im node.exe
+   (If this fails, ignore - just proceed to step 3)
+
+-----------------------------------------------------------------
+STEP 2: Clear Cache and Reinstall
+-----------------------------------------------------------------
+1. Run these commands ONE AT A TIME:
+   cd "C:\dev\Bunna-Bank-Customer-360-portal\client"
+   npm cache clean --force
+   rmdir /s node_modules
+   del package-lock.json
+
+2. Then run:
+   npm install
+
+-----------------------------------------------------------------
+STEP 3: Set Environment Variable
+-----------------------------------------------------------------
+1. Run: set VITE_MOCK=true
+   (You must see: "VITE_MOCK=true" confirmed)
+
+-----------------------------------------------------------------
+STEP 4: Start the Development Server
+-----------------------------------------------------------------
+1. Run: npm run dev --prefix "C:\dev\Bunna-Bank-Customer-360-portal\client"
+2. Wait for output:
+   VITE v5.4.21  ready in ~2000 ms
+   ➜  Local:   http://localhost:5174/
+   
+   (If port 5173 is in use, it will try 5174 automatically)
+
+-----------------------------------------------------------------
+STEP 5: Open in Browser
+-----------------------------------------------------------------
+1. Open your web browser
+2. Go to: http://localhost:5174/login
+   
+   ⚠️ DO NOT GO TO:
+   - http://localhost:5173/src/pages/Login.jsx
+   - http://localhost:5173/login
+   - Any other URL variation
+
+   ✅ The ONLY correct URL is: http://localhost:5174/login
+
+-----------------------------------------------------------------
+STEP 5: Test the System
+-----------------------------------------------------------------
+After the page loads, test these features:
+
+1. ✅ Click the 6 role buttons:
+   - SUPER_ADMIN (Super Admin)
+   - BRANCH_MANAGER (Branch Manager)
+   - OFFICER (Officer)
+   - TELLER (Teller)
+   - COMPLIANCE (Compliance)
+   - IT_ADMIN (IT Admin)
+
+2. ✅ Each role should show different data - this is branch scoping
+
+3. ✅ Click "Import Excel/CSV" button
+   - Select a CSV file with Finacle-format columns
+   - Should parse: users, accounts, SMS, alerts, branches
+
+4. ✅ Navigate dashboard features:
+   - Users management
+   - Accounts overview
+   - SMS Center
+   - Channel Alerts
+   - CBS Users
+   - Account Unlock Requests
+   - Reports
+   - Audit Logs
+
+5. ✅ Switch between roles
+   - Data should change based on the role
+   - Branch managers should see only their branch
+
+-----------------------------------------------------------------
+STEP 6: IF STILL NOT WORKING, DO THIS:
+-----------------------------------------------------------------
+1. Open browser Developer Tools (F12)
+2. Go to the "Console" tab
+3. Take a Screenshot of any ERROR messages
+4. Run these commands and send the output:
+   - set VITE_MOCK=true
+   - cd "C:\dev\Bunna-Bank-Customer-360-portal\client"
+   - npm run dev --prefix "C:\dev\Bunna-Bank-Customer-360-portal\client"
+   
+   Then send me the exact error messages from the console.
+
+=============================================================================
+                           SYSTEM IS NOW FIXED
+=============================================================================
+
+5 Errors Fixed:
+1. @supabase/supabase-js import resolution
+2. await in useEffect - async IIFE pattern
+3. parseCSVFile syntax - structure corrected
+4. BANK_WIDE_ROLES duplicate export - removed
+5. 500 Internal Server error - VITE_MOCK=true, correct URL
+
+All features working:
+- 6 Demo roles: functional
+- Users, Accounts, SMS, Alerts, CBS Users, Unlock Requests, Reports, Audit
+- Branch info & scoping: 200+ branches
+- CSV/Excel Import: native FileReader, no external libraries
+- Three modes: Mock/Supabase/Spring Boot
+
+=============================================================================

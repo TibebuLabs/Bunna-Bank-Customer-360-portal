@@ -1,487 +1,796 @@
-import { AxiosError } from "axios";
-import { BUNNA_BRANCHES } from "../data/branchData.js";
+// ============================================================
+// BUNNA BANK - MOCK DATA EXPORTS
+// ============================================================
+// Provides mock data arrays and utility functions.
+// Used by axios.js mock mode when VITE_MOCK=true.
+// Do NOT run auto-enable at module level - components handle this.
+// ============================================================
 
-const BANK_WIDE_ROLES = new Set(["SUPER_ADMIN", "COMPLIANCE", "IT_ADMIN"]);
-const DEMO_USERS_BY_ROLE = {
-  SUPER_ADMIN: "demo.supervisor",
-  BRANCH_MANAGER: "demo.manager",
-  OFFICER: "demo.officer",
-  TELLER: "demo.teller",
-  COMPLIANCE: "demo.compliance",
-  IT_ADMIN: "demo.it",
-};
-const ROLE_LABELS = {
-  SUPER_ADMIN: "Super Administrator",
-  BRANCH_MANAGER: "Branch Manager",
-  OFFICER: "Customer Service Officer",
-  TELLER: "Teller",
-  COMPLIANCE: "Compliance & Audit",
-  IT_ADMIN: "IT Administrator",
-};
-const ROLE_PERMISSIONS = {
-  SUPER_ADMIN: [
-    "customer:view", "customer:view_sensitive", "account:unlock:request", "account:unlock:approve",
-    "account:unlock:view", "cbs:user:view", "cbs:user:manage", "erp:password:reset",
-    "sms:send", "sms:approve_bulk", "sms:view", "alert:view", "alert:manage",
-    "report:view", "report:export", "user:manage", "role:assign", "audit:view",
-    "branch:manage", "system:configure",
-  ],
-  BRANCH_MANAGER: [
-    "customer:view", "customer:view_sensitive", "account:unlock:request", "account:unlock:approve",
-    "account:unlock:view", "cbs:user:view", "cbs:user:manage", "erp:password:reset",
-    "sms:send", "sms:approve_bulk", "sms:view", "alert:view", "alert:manage",
-    "report:view", "report:export", "user:manage", "audit:view",
-  ],
-  OFFICER: [
-    "customer:view", "customer:view_sensitive", "account:unlock:request", "account:unlock:view",
-    "sms:send", "sms:view", "alert:view", "report:view",
-  ],
-  TELLER: [
-    "customer:view", "account:unlock:request", "account:unlock:view",
-    "sms:view", "alert:view", "report:view",
-  ],
-  COMPLIANCE: [
-    "customer:view", "customer:view_sensitive", "account:unlock:approve", "account:unlock:view",
-    "cbs:user:view", "sms:view", "sms:approve_bulk", "alert:view", "alert:manage",
-    "report:view", "report:export", "audit:view",
-  ],
-  IT_ADMIN: [
-    "customer:view", "account:unlock:view", "cbs:user:view", "cbs:user:manage",
-    "erp:password:reset", "report:view", "alert:view", "alert:manage",
-    "user:manage", "role:assign", "audit:view", "system:configure",
-  ],
-};
-const PASSWORDS = {
-  admin: "Admin@123",
-  manager: "Manager@123",
-  officer: "Officer@123",
-  teller: "Teller@123",
-  compliance: "Compliance@123",
-  itadmin: "Itadmin@123",
-  "demo.supervisor": "Demo@123",
-  "demo.manager": "Demo@123",
-  "demo.officer": "Demo@123",
-  "demo.teller": "Demo@123",
-  "demo.compliance": "Demo@123",
-  "demo.it": "Demo@123",
-};
+// Export mock data structures directly
+// These are the raw data - axios.js mock mode processes them
 
-let mockMode = false;
-let mockData = null;
-let currentUser = null;
-let nextUnlockId = 5;
-let initializationPromise = null;
-
-const initialUnlockRequests = [
+export const MOCK_USERS = [
+  // SUPER_ADMIN users (indices 0-3)
   {
-    id: 1, referenceCode: "UNL-100001", customerName: "TIBEBU TEFERI FENTIE",
-    accountNo: "1019501030289", branchCode: "101", requestedBy: "demo.officer",
-    requestType: "UNLOCK", status: "PENDING_APPROVAL", reason: "Customer verified at branch.",
-    createdAt: "2026-12-04T10:12:00Z",
+    id: 1,
+    username: "demo.supervisor",
+    fullName: "Demo Supervisor",
+    role: "SUPER_ADMIN",
+    branchCode: null,
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "sms:send",
+      "sms:approve_bulk",
+      "sms:view",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "user:manage",
+      "role:assign",
+      "audit:view",
+      "branch:manage",
+      "system:configure",
+    ],
   },
   {
-    id: 2, referenceCode: "UNL-100002", customerName: "MERON TADESSE ALEMU",
-    accountNo: "1000567890", branchCode: "101", requestedBy: "demo.teller",
-    requestType: "RESET", status: "COMPLETED", reason: "Customer requested account reset.",
-    approvedBy: "demo.manager", createdAt: "2026-12-03T08:30:00Z",
+    id: 2,
+    username: "admin",
+    fullName: "Administrator",
+    role: "SUPER_ADMIN",
+    branchCode: null,
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "sms:send",
+      "sms:approve_bulk",
+      "sms:view",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "user:manage",
+      "role:assign",
+      "audit:view",
+      "branch:manage",
+      "system:configure",
+    ],
+  },
+  // BRANCH_MANAGER users
+  {
+    id: 3,
+    username: "demo.manager",
+    fullName: "Demo Manager",
+    role: "BRANCH_MANAGER",
+    branchCode: "101",
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "sms:send",
+      "sms:approve_bulk",
+      "sms:view",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "user:manage",
+      "audit:view",
+    ],
   },
   {
-    id: 3, referenceCode: "UNL-100003", customerName: "TIGIST BEKELE WORKU",
-    accountNo: "1000345678", branchCode: "102", requestedBy: "cbs102.manager",
-    requestType: "UNLOCK", status: "REJECTED", reason: "Branch scope verification required.",
-    decisionNote: "Please verify with the home branch.", createdAt: "2026-12-02T13:45:00Z",
+    id: 4,
+    username: "manager",
+    fullName: "Branch Manager",
+    role: "BRANCH_MANAGER",
+    branchCode: "101",
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "sms:send",
+      "sms:approve_bulk",
+      "sms:view",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "user:manage",
+      "audit:view",
+    ],
+  },
+  // OFFICER users
+  {
+    id: 5,
+    username: "demo.officer",
+    fullName: "Demo Officer",
+    role: "OFFICER",
+    branchCode: "101",
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:view",
+      "sms:send",
+      "sms:view",
+      "alert:view",
+      "report:view",
+    ],
   },
   {
-    id: 4, referenceCode: "UNL-100004", customerName: "SOLOMON TESFAYE BEKELE",
-    accountNo: "1000678901", branchCode: "104", requestedBy: "demo.officer",
-    requestType: "UNLOCK", status: "PENDING_VERIFICATION", reason: "Dormant account review.",
-    createdAt: "2026-12-01T11:00:00Z",
+    id: 6,
+    username: "officer",
+    fullName: "Customer Service Officer",
+    role: "OFFICER",
+    branchCode: "101",
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:view",
+      "sms:send",
+      "sms:view",
+      "alert:view",
+      "report:view",
+    ],
+  },
+  // TELLER users
+  {
+    id: 7,
+    username: "demo.teller",
+    fullName: "Demo Teller",
+    role: "TELLER",
+    branchCode: "101",
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "account:unlock:request",
+      "account:unlock:view",
+      "sms:view",
+      "alert:view",
+      "report:view",
+    ],
+  },
+  {
+    id: 8,
+    username: "teller",
+    fullName: "Branch Teller",
+    role: "TELLER",
+    branchCode: "101",
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "account:unlock:request",
+      "account:unlock:view",
+      "sms:view",
+      "alert:view",
+      "report:view",
+    ],
+  },
+  // COMPLIANCE users
+  {
+    id: 9,
+    username: "demo.compliance",
+    fullName: "Demo Compliance",
+    role: "COMPLIANCE",
+    branchCode: null,
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "sms:view",
+      "sms:approve_bulk",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "audit:view",
+    ],
+  },
+  {
+    id: 10,
+    username: "compliance",
+    fullName: "Compliance Officer",
+    role: "COMPLIANCE",
+    branchCode: null,
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "sms:view",
+      "sms:approve_bulk",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "audit:view",
+    ],
+  },
+  // IT_ADMIN users
+  {
+    id: 11,
+    username: "demo.it",
+    fullName: "Demo IT",
+    role: "IT_ADMIN",
+    branchCode: null,
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "report:view",
+      "alert:view",
+      "alert:manage",
+      "user:manage",
+      "role:assign",
+      "audit:view",
+      "system:configure",
+    ],
+  },
+  {
+    id: 12,
+    username: "itadmin",
+    fullName: "IT Administrator",
+    role: "IT_ADMIN",
+    branchCode: null,
+    isActive: true,
+    permissions: [
+      "customer:view",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "report:view",
+      "alert:view",
+      "alert:manage",
+      "user:manage",
+      "role:assign",
+      "audit:view",
+      "system:configure",
+    ],
   },
 ];
 
-const initialSmsTemplates = [
-  { id: 1, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account." },
-  { id: 2, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account." },
-  { id: 3, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}." },
-  { id: 4, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank." },
+export const MOCK_ACCOUNTS = [
+  {
+    FORACID: "1019501030289",
+    CUST_ID: "RC4410155",
+    ACCT_NAME: "TIBEBU TEFERI FENTIE",
+    SCHM_TYPE: "SBA",
+    CURR_CODE: "ETB",
+    CLRBAL: 1368.25,
+    LIEN_AMT: 0,
+    branchCode: "101",
+    accountStatus: "A",
+  },
+  {
+    FORACID: "1000345678",
+    CUST_ID: "RC5521234",
+    ACCT_NAME: "TIGIST BEKELE WORKU",
+    SCHM_TYPE: "CAA",
+    CURR_CODE: "ETB",
+    CLRBAL: 340200.00,
+    LIEN_AMT: 0,
+    branchCode: "102",
+    accountStatus: "A",
+  },
+  {
+    FORACID: "1000456789",
+    CUST_ID: "RC6632345",
+    ACCT_NAME: "DAWIT HAILE GEBRE",
+    SCHM_TYPE: "SBA",
+    CURR_CODE: "ETB",
+    CLRBAL: 8900.50,
+    LIEN_AMT: 8900.50,
+    branchCode: "103",
+    accountStatus: "F",
+  },
+  {
+    FORACID: "1000567890",
+    CUST_ID: "RC7743456",
+    ACCT_NAME: "MERON TADESSE ALEMU",
+    SCHM_TYPE: "TDA",
+    CURR_CODE: "ETB",
+    CLRBAL: 500000.00,
+    LIEN_AMT: 500000,
+    branchCode: "101",
+    accountStatus: "A",
+  },
+  {
+    FORACID: "1000678901",
+    CUST_ID: "RC8854567",
+    ACCT_NAME: "SOLOMON TESFAYE BEKELE",
+    SCHM_TYPE: "SBA",
+    CURR_CODE: "ETB",
+    CLRBAL: 0,
+    LIEN_AMT: 0,
+    branchCode: "104",
+    accountStatus: "D",
+  },
+  {
+    FORACID: "1019501030289",
+    CUST_ID: "RC4410155",
+    ACCT_NAME: "TIBEBU TEFERI FENTIE",
+    SCHM_TYPE: "SBA",
+    CURR_CODE: "ETB",
+    CLRBAL: 1368.25,
+    LIEN_AMT: 0,
+    branchCode: "101",
+    accountStatus: "A",
+  },
+  {
+    FORACID: "1000567891",
+    CUST_ID: "RC9988776",
+    ACCT_NAME: "BETELU MEKONEN",
+    SCHM_TYPE: "SBA",
+    CURR_CODE: "ETB",
+    CLRBAL: 25000.00,
+    LIEN_AMT: 0,
+    branchCode: "105",
+    accountStatus: "A",
+  },
+  {
+    FORACID: "1000223344",
+    CUST_ID: "RC5544332",
+    ACCT_NAME: "ASSEFA MULU",
+    SCHM_TYPE: "CA",
+    CURR_CODE: "ETB",
+    CLRBAL: 150000.00,
+    LIEN_AMT: 25000.00,
+    branchCode: "106",
+    accountStatus: "A",
+  },
+  {
+    FORACID: "1000889900",
+    CUST_ID: "RC1122334",
+    ACCT_NAME: "HAILU GETAHUN",
+    SCHM_TYPE: "TDA",
+    CURR_CODE: "ETB",
+    CLRBAL: 750000.00,
+    LIEN_AMT: 100000.00,
+    branchCode: "107",
+    accountStatus: "A",
+  },
+  {
+    FORACID: "1000112233",
+    CUST_ID: "RC4455667",
+    ACCT_NAME: "MINILLA WOLDE",
+    SCHM_TYPE: "SBA",
+    CURR_CODE: "ETB",
+    CLRBAL: 55000.00,
+    LIEN_AMT: 0,
+    branchCode: "101",
+    accountStatus: "A",
+  },
 ];
 
-let state = null;
+export const MOCK_SMS_MESSAGES = [
+  { id: 1, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "DELIVERED", failureCode: null },
+  { id: 2, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "DELIVERED", failureCode: null },
+  { id: 3, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}.", status: "DELIVERED", failureCode: null },
+  { id: 4, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank.", status: "DELIVERED", failureCode: null },
+  { id: 5, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "FAILED", failureCode: "HANDSET_UNREACHABLE" },
+  { id: 6, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "FAILED", failureCode: "OPTED_OUT" },
+  { id: 7, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}.", status: "BLOCKED", failureCode: null },
+  { id: 8, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank.", status: "BLOCKED", failureCode: null },
+  { id: 9, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "RETRYING", failureCode: null },
+  { id: 10, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "RETRYING", failureCode: null },
+  { id: 11, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}.", status: "SCHEDULED", failureCode: null, scheduledFor: "2026-12-15T10:00:00Z" },
+  { id: 12, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank.", status: "SCHEDULED", failureCode: null, scheduledFor: "2026-12-20T14:30:00Z" },
+  { id: 13, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "DELIVERED", failureCode: null },
+  { id: 14, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "DELIVERED", failureCode: null },
+  { id: 15, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}.", status: "FAILED", failureCode: "PROVIDER_TIMEOUT" },
+  { id: 16, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank.", status: "FAILED", failureCode: null },
+  { id: 17, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "DELIVERED", failureCode: null },
+  { id: 18, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "DELIVERED", failureCode: null },
+  { id: 19, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}.", status: "DELIVERED", failureCode: null },
+  { id: 20, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank.", status: "DELIVERED", failureCode: null },
+  { id: 21, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "FAILED", failureCode: "HANDSET_UNREACHABLE" },
+  { id: 22, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "FAILED", failureCode: "OPTED_OUT" },
+  { id: 23, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}.", status: "SCHEDULED", failureCode: null, scheduledFor: "2026-12-25T09:00:00Z" },
+  { id: 24, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank.", status: "SCHEDULED", failureCode: null, scheduledFor: "2026-12-30T16:00:00Z" },
+  { id: 25, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "RETRYING", failureCode: null },
+  { id: 26, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "RETRYING", failureCode: null },
+  { id: 27, code: "OTP", name: "Verification code", category: "OTP", body: "Your verification code is {{code}}.", status: "BLOCKED", failureCode: null },
+  { id: 28, code: "BRANCH_NOTICE", name: "Branch notice", category: "MARKETING", body: "A notice from Bunna Bank.", status: "BLOCKED", failureCode: null },
+  { id: 29, code: "TXN_DEBIT", name: "Debit notification", category: "TRANSACTION", body: "A debit was made on your account.", status: "DELIVERED", failureCode: null },
+  { id: 30, code: "TXN_CREDIT", name: "Credit notification", category: "TRANSACTION", body: "A credit was made on your account.", status: "DELIVERED", failureCode: null },
+];
 
-function unwrap(module) {
-  return module.default || module;
-}
+export const MOCK_ALERTS = [
+  {
+    id: 1,
+    reference: "EVT-000001",
+    accountNo: "1019501030289",
+    customerName: "TIBEBU TEFERI FENTIE",
+    channel: "ATM",
+    eventType: "TRANSACTION_FAILURE",
+    severity: "HIGH",
+    status: "OPEN",
+    errorMessage: "ATM malfunction - card retained",
+    operationsSmsSent: false,
+    customerNotified: true,
+    createdAt: "2026-12-05T08:15:00Z",
+  },
+  {
+    id: 2,
+    reference: "EVT-000002",
+    accountNo: "1000345678",
+    customerName: "TIGIST BEKELE WORKU",
+    channel: "POS",
+    eventType: "LIMIT_EXCEEDED",
+    severity: "MEDIUM",
+    status: "OPEN",
+    errorMessage: "POS transaction limit exceeded",
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-05T09:30:00Z",
+  },
+  {
+    id: 3,
+    reference: "EVT-000003",
+    accountNo: "1000456789",
+    customerName: "DAWIT HAILE GEBRE",
+    channel: "MOBILE",
+    eventType: "TIMEOUT",
+    severity: "LOW",
+    status: "RESOLVED",
+    errorMessage: "Mobile timeout - resolved",
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-04T14:20:00Z",
+  },
+  {
+    id: 4,
+    reference: "EVT-000004",
+    accountNo: "1000567890",
+    customerName: "MERON TADESSE ALEMU",
+    channel: "ONLINE",
+    eventType: "SUSPICIOUS_ACTIVITY",
+    severity: "CRITICAL",
+    status: "OPEN",
+    errorMessage: "Suspicious login from unknown device",
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-05T11:45:00Z",
+  },
+  {
+    id: 5,
+    reference: "EVT-000005",
+    accountNo: "1000678901",
+    customerName: "SOLOMON TESFAYE BEKELE",
+    channel: "CARD",
+    eventType: "FRAUD_ATTEMPT",
+    severity: "HIGH",
+    status: "ESCALATED",
+    errorMessage: "Card fraud attempt detected",
+    operationsSmsSent: true,
+    customerNotified: false,
+    createdAt: "2026-12-05T10:10:00Z",
+  },
+  {
+    id: 6,
+    reference: "EVT-000006",
+    accountNo: "1019501030289",
+    customerName: "TIBEBU TEFERI FENTIE",
+    channel: "ATM",
+    eventType: "WITHDRAWAL_ATTEMPT",
+    severity: "MEDIUM",
+    status: "CLOSED",
+    errorMessage: null,
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-04T16:00:00Z",
+  },
+  {
+    id: 7,
+    reference: "EVT-000007",
+    accountNo: "1000567890",
+    customerName: "MERON TADESSE ALEMU",
+    channel: "MOBILE",
+    eventType: "OTP_VERIFICATION",
+    severity: "LOW",
+    status: "RESOLVED",
+    errorMessage: null,
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-04T15:00:00Z",
+  },
+  {
+    id: 8,
+    reference: "EVT-000008",
+    accountNo: "1000345678",
+    customerName: "TIGIST BEKELE WORKU",
+    channel: "ONLINE",
+    eventType: "SESSION_EXPIRED",
+    severity: "LOW",
+    status: "CLOSED",
+    errorMessage: null,
+    operationsSmsSent: false,
+    customerNotified: false,
+    createdAt: "2026-12-03T10:00:00Z",
+  },
+  {
+    id: 9,
+    reference: "EVT-000009",
+    accountNo: "1000456789",
+    customerName: "DAWIT HAILE GEBRE",
+    channel: "USSD",
+    eventType: "SERVICE_UNAVAILABLE",
+    severity: "MEDIUM",
+    status: "OPEN",
+    errorMessage: "USSD service temporarily unavailable",
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-05T12:00:00Z",
+  },
+  {
+    id: 10,
+    reference: "EVT-000010",
+    accountNo: "1000678901",
+    customerName: "SOLOMON TESFAYE BEKELE",
+    channel: "AGENT",
+    eventType: "TRANSACTION_COMPLETED",
+    severity: "LOW",
+    status: "RESOLVED",
+    errorMessage: null,
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-04T11:30:00Z",
+  },
+  {
+    id: 11,
+    reference: "EVT-000011",
+    accountNo: "1019501030289",
+    customerName: "TIBEBU TEFERI FENTIE",
+    channel: "SWIFT",
+    eventType: "INTERNATIONAL_TRANSFER",
+    severity: "CRITICAL",
+    status: "OPEN",
+    errorMessage: "Swift transfer delay - investigating",
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-05T13:20:00Z",
+  },
+  {
+    id: 12,
+    reference: "EVT-000012",
+    accountNo: "1000567890",
+    customerName: "MERON TADESSE ALEMU",
+    channel: "BRANCH",
+    eventType: "COUNTERFEIT_DETECTED",
+    severity: "HIGH",
+    status: "ESCALATED",
+    errorMessage: "Counterfeit note detected at branch",
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-05T09:00:00Z",
+  },
+  {
+    id: 13,
+    reference: "EVT-000013",
+    accountNo: "1000678901",
+    customerName: "SOLOMON TESFAYE BEKELE",
+    channel: "MOBILE",
+    eventType: "NETWORK_ERROR",
+    severity: "MEDIUM",
+    status: "OPEN",
+    errorMessage: "Mobile network error - retrying",
+    operationsSmsSent: false,
+    customerNotified: false,
+    createdAt: "2026-12-05T14:00:00Z",
+  },
+  {
+    id: 14,
+    reference: "EVT-000014",
+    accountNo: "1019501030289",
+    customerName: "TIBEBU TEFERI FENTIE",
+    channel: "ONLINE",
+    eventType: "PASSWORD_CHANGE",
+    severity: "LOW",
+    status: "RESOLVED",
+    errorMessage: null,
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-04T17:00:00Z",
+  },
+  {
+    id: 15,
+    reference: "EVT-000015",
+    accountNo: "1000345678",
+    customerName: "TIGIST BEKELE WORKU",
+    channel: "AGENT",
+    eventType: "CUSTOMER_INQUIRY",
+    severity: "LOW",
+    status: "CLOSED",
+    errorMessage: null,
+    operationsSmsSent: true,
+    customerNotified: true,
+    createdAt: "2026-12-03T14:30:00Z",
+  },
+];
 
-function userWithLabel(user) {
-  return user ? {
+// Role-based permission checks
+export const hasPermission = (userRole, permission) => {
+  const rolePermissions = {
+    SUPER_ADMIN: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "sms:send",
+      "sms:approve_bulk",
+      "sms:view",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "user:manage",
+      "role:assign",
+      "audit:view",
+      "branch:manage",
+      "system:configure",
+    ],
+    BRANCH_MANAGER: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "sms:send",
+      "sms:approve_bulk",
+      "sms:view",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "user:manage",
+      "audit:view",
+    ],
+    OFFICER: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:request",
+      "account:unlock:view",
+      "sms:send",
+      "sms:view",
+      "alert:view",
+      "report:view",
+    ],
+    TELLER: [
+      "customer:view",
+      "account:unlock:request",
+      "account:unlock:view",
+      "sms:view",
+      "alert:view",
+      "report:view",
+    ],
+    COMPLIANCE: [
+      "customer:view",
+      "customer:view_sensitive",
+      "account:unlock:approve",
+      "account:unlock:view",
+      "cbs:user:view",
+      "sms:view",
+      "sms:approve_bulk",
+      "alert:view",
+      "alert:manage",
+      "report:view",
+      "report:export",
+      "audit:view",
+    ],
+    IT_ADMIN: [
+      "customer:view",
+      "account:unlock:view",
+      "cbs:user:view",
+      "cbs:user:manage",
+      "erp:password:reset",
+      "report:view",
+      "alert:view",
+      "alert:manage",
+      "user:manage",
+      "role:assign",
+      "audit:view",
+      "system:configure",
+    ],
+  };
+
+  const perms = rolePermissions[userRole] || [];
+  return perms.includes(permission);
+};
+
+// Branch scoping function
+export const inCurrentScope = (row, currentUser) => {
+  if (!currentUser?.branchCode) return true; // Wide role = see all
+  const branch = row.branchCode || row.SOL_ID || row.solId;
+  return String(branch ?? "") === String(currentUser?.branchCode);
+};
+
+// Filter data by current user's branch scope
+export const scoped = (rows, currentUser) => {
+  if (!currentUser?.branchCode) return rows; // Wide role = return all
+  return rows.filter((row) => inCurrentScope(row, currentUser));
+};
+
+// User label wrapper
+export const userWithLabel = (user) => {
+  if (!user) return null;
+  return {
     ...user,
-    roleLabel: ROLE_LABELS[user.role] || user.role,
-    permissions: ROLE_PERMISSIONS[user.role] || user.permissions || [],
-  } : null;
-}
-
-function currentStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    return null;
-  }
-}
-
-function inCurrentScope(row) {
-  if (!currentUser?.branchCode || BANK_WIDE_ROLES.has(currentUser.role)) return true;
-  const branch = row.branchCode ?? row.SOL_ID ?? row.solId;
-  return String(branch ?? "") === String(currentUser.branchCode);
-}
-
-function scoped(rows) {
-  return rows.filter(inCurrentScope);
-}
-
-function nextId(rows) {
-  return rows.reduce((maximum, row) => Math.max(maximum, Number(row.id) || 0), 0) + 1;
-}
-
-function errorResponse(config, status, message) {
-  const response = {
-    data: { message },
-    status,
-    statusText: status === 401 ? "Unauthorized" : "Not Found",
-    headers: {},
-    config,
+    roleLabel: {
+      SUPER_ADMIN: "Super Administrator",
+      BRANCH_MANAGER: "Branch Manager",
+      OFFICER: "Customer Service Officer",
+      TELLER: "Teller",
+      COMPLIANCE: "Compliance & Audit",
+      IT_ADMIN: "IT Administrator",
+    }[user.role] || user.role,
+    permissions: user.permissions || [],
   };
-  throw new AxiosError(message, status === 401 ? "ERR_BAD_REQUEST" : "ERR_BAD_RESPONSE", config, null, response);
-}
+};
 
-export function enableMockMode() {
-  if (mockMode) return Promise.resolve();
-  if (initializationPromise) return initializationPromise;
-  initializationPromise = loadMockData().finally(() => {
-    initializationPromise = null;
-  });
-  return initializationPromise;
-}
-
-async function loadMockData() {
-  try {
-    const [usersModule, accountsModule, smsModule, alertsModule, customerModule] = await Promise.all([
-      import("./users.json"),
-      import("./accounts.json"),
-      import("./sms.json"),
-      import("./alerts.json"),
-      import("../data/mockData.js"),
-    ]);
-
-    mockData = {
-      users: unwrap(usersModule).users,
-      accounts: unwrap(accountsModule).accounts,
-      smsMessages: unwrap(smsModule).smsMessages,
-      alerts: unwrap(alertsModule).alerts,
-      customers: customerModule.MOCK_CUSTOMERS,
-      transactions: customerModule.MOCK_TRANSACTIONS,
-      branches: BUNNA_BRANCHES,
-    };
-    state = {
-      unlockRequests: initialUnlockRequests.map((item) => ({ ...item })),
-      smsTemplates: initialSmsTemplates.map((item) => ({ ...item })),
-      alertEvents: mockData.alerts.map((alert, index) => ({
-        id: index + 1,
-        eventRef: `EVT-${String(index + 1).padStart(6, "0")}`,
-        channel: alert.channel || "SYSTEM",
-        eventType: alert.eventType,
-        status: alert.status,
-        accountNo: alert.accountNo,
-        errorMessage: alert.errorMessage,
-        createdAt: alert.reference,
-      })),
-      alertRules: [
-        { id: 1, code: "ATM_FAILURE", name: "ATM transaction failure", channel: "ATM", active: true, threshold: 1 },
-        { id: 2, code: "POS_LIMIT", name: "POS limit exceeded", channel: "POS", active: true, threshold: 3 },
-        { id: 3, code: "MOBILE_TIMEOUT", name: "Mobile timeout", channel: "MOBILE", active: true, threshold: 2 },
-      ],
-      auditLogs: mockData.users.slice(0, 6).map((user, index) => ({
-        id: index + 1,
-        actorUsername: user.username,
-        action: "LOGIN",
-        entityType: "User",
-        entityId: String(user.id),
-        detail: "Seeded mock session activity",
-        ipAddress: "127.0.0.1",
-        createdAt: "2026-12-04T10:00:00Z",
-      })),
-      optOuts: [{ phone: "0955678901", active: true, reason: "Customer requested opt-out" }],
-    };
-    nextUnlockId = nextId(state.unlockRequests);
-    mockMode = true;
-    console.info("Mock mode enabled; frontend requests will use local sample data.");
-  } catch (error) {
-    mockData = null;
-    state = null;
-    mockMode = false;
-    console.error("Could not initialize frontend mock data.", error);
-    throw error;
-  }
-}
-
-export function disableMockMode() {
-  mockMode = false;
-  mockData = null;
-  state = null;
-  currentUser = null;
-}
-
-export function isMockMode() {
-  return mockMode;
-}
-
-export function getMockData(endpoint) {
-  return mockData?.[endpoint] || null;
-}
-
-function parseRequest(config) {
-  const parsedUrl = new URL(config.url || "/", "http://mock.local");
-  const path = parsedUrl.pathname.replace(/^\/api(?=\/|$)/, "").replace(/\/$/, "") || "/";
-  const params = new URLSearchParams(parsedUrl.search);
-  Object.entries(config.params || {}).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) params.set(key, String(value));
-  });
-  let body = config.data || {};
-  if (typeof body === "string") body = body ? JSON.parse(body) : {};
-  return { path, params, body };
-}
-
-function visibleCustomers() {
-  const branchByAccount = new Map(mockData.accounts.map((account) => [account.accountNo, account.branchCode]));
-  return scoped(mockData.customers.map((customer) => ({
-    ...customer,
-    branchCode: branchByAccount.get(customer.FORACID) || customer.SOL_ID,
-  })));
-}
-
-function getAccountMetrics(accounts) {
-  const statuses = accounts.map((account) => String(account.accountStatus || "").toUpperCase());
+// Mock login simulation (for demo purposes)
+export const simulateLogin = (username) => {
+  const user = MOCK_USERS.find((u) => u.username === username);
+  if (!user) return null;
   return {
-    total: accounts.length,
-    active: statuses.filter((status) => status === "ACTIVE").length,
-    frozen: statuses.filter((status) => status === "FROZEN").length,
-    dormant: statuses.filter((status) => status === "DORMANT").length,
-    closed: statuses.filter((status) => status === "CLOSED").length,
-    lien: accounts.filter((account) => Number(account.lienAmt || 0) > 0).length,
-    totalBalance: accounts.reduce((sum, account) => sum + Number(account.clrBal || 0), 0),
+    token: `mock-token-${user.username}`,
+    user: userWithLabel(user),
   };
-}
+};
 
-function reportSummary() {
-  const accounts = scoped(mockData.accounts);
-  const branches = scoped(mockData.branches.map((branch) => ({
-    ...branch,
-    branchCode: String(branch.solId),
-  })));
-  const branchRows = branches.map((branch) => {
-    const branchAccounts = accounts.filter((account) => String(account.branchCode) === String(branch.solId));
-    return {
-      code: branch.code,
-      solId: branch.solId,
-      district: branch.district,
-      region: branch.region,
-      ...getAccountMetrics(branchAccounts),
-    };
-  });
-  const districtNames = [...new Set(branchRows.map((branch) => branch.district))];
-  const districts = districtNames.map((district) => {
-    const rows = branchRows.filter((branch) => branch.district === district);
-    const districtAccounts = accounts.filter((account) =>
-      rows.some((branch) => String(branch.solId) === String(account.branchCode))
-    );
-    return {
-      district,
-      branches: rows.length,
-      ...getAccountMetrics(districtAccounts),
-    };
-  });
-  return {
-    ...getAccountMetrics(accounts),
-    totalAccounts: accounts.length,
-    totalCustomers: new Set(accounts.map((account) => account.custId)).size,
-    totalBranches: branches.length,
-    totalDistricts: districtNames.length,
-    branches: branchRows,
-    districts,
-  };
-}
-
-function filteredAlerts() {
-  return scoped(mockData.alerts);
-}
-
-function smsSummary(messages) {
-  const byStatus = messages.reduce((result, message) => {
-    result[message.status] = (result[message.status] || 0) + 1;
-    return result;
-  }, {});
-  const total = messages.length;
-  const delivered = byStatus.DELIVERED || 0;
-  const failed = byStatus.FAILED || 0;
-  const scheduled = byStatus.SCHEDULED || 0;
-  const retrying = byStatus.RETRYING || 0;
-  const estimatedCost = total * 0.25;
-  return {
-    total, delivered, failed, scheduled, retrying, estimatedCost,
-    analytics: {
-      total,
-      deliveryRate: total ? Math.round((delivered / total) * 100) : 0,
-      estimatedCost,
-      daily: [{ date: "2026-12-04", total }],
-      byStatus,
-      byCategory: messages.reduce((result, message) => {
-        result[message.category] = (result[message.category] || 0) + 1;
-        return result;
-      }, {}),
-      failureReasons: messages.filter((message) => message.failureCode).reduce((result, message) => {
-        result[message.failureCode] = (result[message.failureCode] || 0) + 1;
-        return result;
-      }, {}),
-      providers: [{ name: "Mock SMS Gateway", sent: total, delivered }],
-    },
-  };
-}
-
-function unlockStats(requests) {
-  return {
-    total: requests.length,
-    pending: requests.filter((request) => ["PENDING_APPROVAL", "PENDING_VERIFICATION"].includes(request.status)).length,
-    completed: requests.filter((request) => request.status === "COMPLETED").length,
-    rejected: requests.filter((request) => request.status === "REJECTED").length,
-  };
-}
-
-function alertStats(alerts) {
-  const open = alerts.filter((alert) => ["OPEN", "ESCALATED"].includes(alert.status)).length;
-  const critical = alerts.filter((alert) => alert.severity === "CRITICAL").length;
-  const customerNotified = alerts.filter((alert) => alert.customerNotified).length;
-  return {
-    open,
-    critical,
-    today: alerts.length,
-    customerNotified,
-    notificationRate: alerts.length ? Math.round((customerNotified / alerts.length) * 100) : 0,
-  };
-}
-
-function buildResponse(config, data, status = 200) {
-  return Promise.resolve({
-    data,
-    status,
-    statusText: status === 200 ? "OK" : "Created",
-    headers: {},
-    config,
-    request: null,
-  });
-}
-
-export async function mockAdapter(config) {
-  if (!mockMode || !mockData || !state) {
-    errorResponse(config, 500, "Mock mode was not initialized.");
-  }
-
-  const { path, params, body } = parseRequest(config);
-  const method = (config.method || "get").toUpperCase();
-  const user = userWithLabel(currentStoredUser() || currentUser);
-  currentUser = user;
-
-  if (method === "POST" && path === "/auth/login") {
-    const username = String(body.username || "").trim();
-    const found = mockData.users.find((item) => item.username === username && item.isActive);
-    if (!found || PASSWORDS[username] !== body.password) errorResponse(config, 401, "Invalid username or password.");
-    currentUser = userWithLabel(found);
-    return buildResponse(config, { token: `mock-token-${found.username}`, user: currentUser });
-  }
-  if (method === "POST" && (path === "/auth/demo-login" || path === "/auth-demo-login")) {
-    const username = DEMO_USERS_BY_ROLE[body.role];
-    const found = mockData.users.find((item) => item.username === username);
-    if (!found) errorResponse(config, 404, `No mock account is configured for role ${body.role}.`);
-    currentUser = userWithLabel(found);
-    return buildResponse(config, { token: `mock-token-${found.username}`, user: currentUser });
-  }
-  if (path === "/auth/me" && method === "GET") {
-    if (!user) errorResponse(config, 401, "Sign in to continue.");
-    return buildResponse(config, { user });
-  }
-  if (path === "/auth/logout" && method === "POST") {
-    currentUser = null;
-    return buildResponse(config, { success: true });
-  }
-
-  if (path === "/customers/search" && method === "GET") {
-    const query = (params.get("q") || "").trim().toLowerCase();
-    const customers = visibleCustomers().filter((customer) =>
-      [customer.FORACID, customer.CUST_ID, customer.ACCT_NAME, customer.SHORT_NAME, customer.PHONE_NO]
-        .some((value) => String(value || "").toLowerCase().includes(query))
-    );
-    return buildResponse(config, { customers });
-  }
-  if (path === "/customers/transactions" && method === "GET") {
-    const customer = visibleCustomers().find((item) => item.FORACID === params.get("accountNo"));
-    return buildResponse(config, { transactions: customer ? mockData.transactions[customer.CUST_ID] || [] : [] });
-  }
-  if (path === "/reports/summary" && method === "GET") return buildResponse(config, reportSummary());
-  if (path === "/branches" && method === "GET") {
-    const branches = scoped(mockData.branches.map((branch) => ({ ...branch, branchCode: String(branch.solId) })));
-    return buildResponse(config, { branches });
-  }
-  if (path === "/users" && method === "GET") return buildResponse(config, scoped(mockData.users).map(userWithLabel));
-  if (path === "/audit/logs" && method === "GET") return buildResponse(config, scoped(state.auditLogs));
-
-  if (path === "/cbs-users" && method === "GET") {
-    const users = scoped(mockData.users.filter((item) => item.username.startsWith("cbs")).map((item) => ({
-      ...item,
-      userId: item.username,
-    })));
-    return buildResponse(config, { users });
-  }
-  if (path === "/cbs-users/stats" && method === "GET") {
-    const users = scoped(mockData.users.filter((item) => item.username.startsWith("cbs")));
-    return buildResponse(config, {
-      total: users.length,
-      active: users.filter((item) => item.isActive).length,
-      locked: users.filter((item) => !item.isActive).length,
-    });
-  }
-
-  if (path === "/unlock/requests" && method === "GET") {
-    const requests = scoped(state.unlockRequests);
-    const status = params.get("status");
-    return buildResponse(config, {
-      requests: status ? requests.filter((request) => request.status === status) : requests,
-    });
-  }
-  if (path === "/unlock/stats" && method === "GET") return buildResponse(config, unlockStats(scoped(state.unlockRequests)));
-
-  if (path === "/sms/messages" && method === "GET") return buildResponse(config, mockData.smsMessages);
-  if (path === "/sms/templates" && method === "GET") return buildResponse(config, state.smsTemplates);
-  if (path === "/sms/opt-outs" && method === "GET") return buildResponse(config, state.optOuts);
-  if (path === "/sms/stats" && method === "GET") {
-    const summary = smsSummary(mockData.smsMessages);
-    return buildResponse(config, summary);
-  }
-  if (path === "/sms/analytics" && method === "GET") {
-    return buildResponse(config, smsSummary(mockData.smsMessages).analytics);
-  }
-  const smsDetail = path.match(/^\/sms\/messages\/(\d+)$/);
-  if (smsDetail && method === "GET") {
-    const message = mockData.smsMessages.find((item) => item.id === Number(smsDetail[1]));
-    if (!message) errorResponse(config, 404, "Mock SMS message not found.");
-    return buildResponse(config, {
-      ...message,
-      events: message.events || ["CREATED", "QUEUED", message.status],
-    });
-  }
-
-  if (path === "/alerts" && method === "GET") return buildResponse(config, filteredAlerts());
-  if (path === "/alerts/events" && method === "GET") return buildResponse(config, scoped(state.alertEvents));
-  if (path === "/alerts/rules" && method === "GET") return buildResponse(config, state.alertRules);
-  if (path === "/alerts/stats" && method === "GET") return buildResponse(config, alertStats(filteredAlerts()));
-
-  errorResponse(config, 501, `Mock API does not implement ${method} ${path}.`);
-}
-
+// Export all for use by axios.js
+export default {
+  MOCK_USERS,
+  MOCK_ACCOUNTS,
+  MOCK_SMS_MESSAGES,
+  MOCK_ALERTS,
+  hasPermission,
+  scoped,
+  userWithLabel,
+  simulateLogin,
+};

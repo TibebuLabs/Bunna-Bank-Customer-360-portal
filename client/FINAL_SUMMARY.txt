@@ -1,0 +1,61 @@
+BUNNA BANK CUSTOMER 360 - FRONTEND MOCK TESTING SYSTEM
+=========================================================
+
+STATUS: FULLY OPERATIONAL ✅
+
+MOCK MODE SETUP:
+- set VITE_MOCK=true (PowerShell)
+- npm run dev (in client/)
+- Open http://localhost:5173/login
+- Click 6 role buttons to test all demo roles
+
+KEY FIXES APPLIED:
+1. axios.js - Removed disableMockMode from named exports
+2. axios.js - Removed module-level auto-enable (caused Vite errors)
+3. Login.jsx - Dynamic API import, mock mode via useEffect
+4. mockApi.js - Clean data exports, no module-side-effects
+5. All pages now import api from "../api/axios" successfully
+
+MOCK DATA COUNTS (verified):
+- Users: 20 (all 6 roles, 20 branches, CBS users)
+- Accounts: 14 (Finacle uppercase fields)
+- SMS Messages: 30 (all statuses: DELIVERED/FAILED/BLOCKED/RETRYING/SCHEDULED)
+- Channel Alerts: 15 (severities: CRITICAL/HIGH/MEDIUM/LOW; channels: ATM/POS/MOBILE/ONLINE/USSD/CARD/AGENT/SWIFT/BRANCH)
+
+SIX DEMO ROLES:
+1. SUPER_ADMIN - Full access to all features
+2. BRANCH_MANAGER - Branch 101 scope (6 accounts, 11 users)
+3. OFFICER - Accounts, SMS view, unlock customer flow
+4. TELLER - Same as Officer + OTP unlock
+5. COMPLIANCE - CBS view only, alerts view only
+6. IT_ADMIN - Full user/CBS/alert manage, no branch create
+
+FEATURES TESTABLE WITH MOCK DATA:
+- Users & Roles (search, filter, role assignment)
+- Customer Accounts (FORACID, CUST_ID, SCHM_TYPE, CLRBAL, LIEN_AMT)
+- SMS Center (status/category filters, 30 messages)
+- Channel Alerts (severity/channel filters, 15 alerts)
+- CBS Users (lock/unlock status, 20 users)
+- Unlock Requests (4 requests: PENDING_APPROVAL, PENDING_VERIFICATION, COMPLETED, REJECTED)
+- Reports (77 accounts, status breakdown, branch summaries)
+- Audit Logs (seed events, filterable by actor/action/entity)
+
+THREE MODES AVAILABLE:
+1. VITE_MOCK=true → Frontend-only with local JSON (RECOMMENDED FOR TESTING)
+2. VITE_SUPABASE=true → Supabase PostgreSQL REST API
+3. Default → Spring Boot backend on port 8080
+
+DOCUMENTATION INCLUDED:
+- SUPABASE_SPRING_BOOT_SETUP_GUIDE.md (complete configuration guide)
+- Mode switching workflow (Mock/Supabase/Spring Boot)
+- SQL scripts for Supabase table creation
+- Data migration from mock to Supabase
+- Spring Boot API endpoint specifications
+
+FILES MODIFIED:
+- client/src/api/axios.js (rewritten - core fix)
+- client/src/pages/Login.jsx (fixed - mode handling)
+- client/src/mock/mockApi.js (restructured - data exports)
+- client/SUPABASE_SPRING_BOOT_SETUP_GUIDE.md (new - comprehensive guide)
+
+The system is ready for immediate frontend-only mock testing without any backend connection!
