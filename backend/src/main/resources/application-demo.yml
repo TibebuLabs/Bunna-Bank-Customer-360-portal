@@ -7,6 +7,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+      new_generator_mappings: false
     database-platform: org.hibernate.dialect.H2Dialect
     show-sql: false
   h2:

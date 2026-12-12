@@ -10,6 +10,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: ${DDL_AUTO:validate}
+      new_generator_mappings: false
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
 
